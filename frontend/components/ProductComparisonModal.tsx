@@ -141,6 +141,43 @@ export function ProductComparisonModal({
     onClose();
   };
 
+  const renderMadhhabCell = (
+    product: ComparisonProduct,
+    school: "standard" | "hanafi" | "shafii" | "strict"
+  ) => {
+    if (product.verdict === "HARAM") {
+      const label = product.id === "haribo-eu" ? "Haram (Porcine E441)" : "Haram";
+      return (
+        <span className="text-[#DC2626] font-bold flex items-center gap-1">
+          <XCircle className="w-3.5 h-3.5 shrink-0" /> {label}
+        </span>
+      );
+    }
+
+    if (product.madhhabSupport[school]) {
+      return (
+        <span className="text-[#059669] font-bold flex items-center gap-1">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Permitted
+        </span>
+      );
+    }
+
+    if (school === "strict") {
+      return (
+        <span className="text-[#D97706] font-bold flex items-center gap-1">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Avoid (Precaution)
+        </span>
+      );
+    }
+
+    return (
+      <span className="text-[#DC2626] font-bold flex items-center gap-1">
+        <XCircle className="w-3.5 h-3.5 shrink-0" />{" "}
+        {school === "hanafi" ? "Impermissible / Doubtful" : "Impermissible"}
+      </span>
+    );
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-stone-900/60 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-[#FAF8F5] border border-[#EAE6DF] rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
@@ -172,15 +209,16 @@ export function ProductComparisonModal({
         </div>
 
         {/* Pair Selector Tabs */}
-        <div className="px-6 py-3 bg-white/70 border-b border-[#EAE6DF] flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
-          <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider shrink-0">
+        <div className="px-6 py-3 bg-white/70 border-b border-[#EAE6DF] flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider">
             Compare Pairs:
           </span>
           {COMPARISON_PRESETS.map((preset, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => handleSelectPair(idx)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 ${
                 selectedPairIndex === idx
                   ? "bg-[#1E3A2F] text-white shadow-2xs"
                   : "bg-white border border-[#EAE6DF] text-[#78716C] hover:text-[#1C1917]"
@@ -346,107 +384,27 @@ export function ProductComparisonModal({
                 </thead>
                 <tbody className="divide-y divide-[#EAE6DF]">
                   <tr>
-                    <td className="py-2.5 px-3 font-medium">Standard (Consensus / Ijma')</td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodA.madhhabSupport.standard ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodB.madhhabSupport.standard ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible
-                        </span>
-                      )}
-                    </td>
+                    <td className="py-2.5 px-3 font-medium">Standard (Consensus)</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodA, "standard")}</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodB, "standard")}</td>
                   </tr>
 
                   <tr>
-                    <td className="py-2.5 px-3 font-medium">Hanafi (Strict Carmine / Rennet)</td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodA.madhhabSupport.hanafi ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible / Doubtful
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodB.madhhabSupport.hanafi ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible
-                        </span>
-                      )}
-                    </td>
+                    <td className="py-2.5 px-3 font-medium">Hanafi</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodA, "hanafi")}</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodB, "hanafi")}</td>
                   </tr>
 
                   <tr>
-                    <td className="py-2.5 px-3 font-medium">Shafi'i (Marine Permitted)</td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodA.madhhabSupport.shafii ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodB.madhhabSupport.shafii ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#DC2626] font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Impermissible
-                        </span>
-                      )}
-                    </td>
+                    <td className="py-2.5 px-3 font-medium">Shafi&apos;i</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodA, "shafii")}</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodB, "shafii")}</td>
                   </tr>
 
                   <tr>
-                    <td className="py-2.5 px-3 font-medium">Strict Wara' (Precautionary)</td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodA.madhhabSupport.strict ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#D97706] font-bold flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> Avoid (Precaution)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {currentPair.prodB.madhhabSupport.strict ? (
-                        <span className="text-[#059669] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Permitted
-                        </span>
-                      ) : (
-                        <span className="text-[#D97706] font-bold flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> Avoid (Precaution)
-                        </span>
-                      )}
-                    </td>
+                    <td className="py-2.5 px-3 font-medium">Strict Wara&apos;</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodA, "strict")}</td>
+                    <td className="py-2.5 px-3">{renderMadhhabCell(currentPair.prodB, "strict")}</td>
                   </tr>
                 </tbody>
               </table>

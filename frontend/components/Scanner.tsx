@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useEffect } from "react";
-import { Camera, Upload, RefreshCw, AlertCircle, Sparkles, Barcode, ArrowRight, PackageCheck, Zap } from "lucide-react";
+import { Camera, Upload, RefreshCw, AlertCircle, Barcode, PackageCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { soundManager } from "../lib/soundEffects";
 
@@ -23,8 +23,10 @@ export function Scanner({
   onClearPreview,
 }: ScannerProps) {
   const [activeTab, setActiveTab] = useState<"upload" | "camera" | "barcode">("upload");
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraRetryKey, setCameraRetryKey] = useState(0);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
+  const [isCameraActive, setIsCameraActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(externalPreviewUrl || null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState("");
@@ -41,43 +43,79 @@ export function Scanner({
   }, [externalPreviewUrl]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Initialize or teardown camera stream based on active tab
-  useEffect(() => {
-    let stream: MediaStream | null = null;
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+  };
 
-    if (activeTab === "camera") {
-      navigator.mediaDevices
-        ?.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        })
-        .then((s) => {
-          stream = s;
-          setCameraStream(s);
-          setCameraError(null);
-          if (videoRef.current) {
-            videoRef.current.srcObject = s;
-          }
-        })
-        .catch((err) => {
-          console.warn("Camera access denied or unavailable:", err);
-          setCameraError("Camera permission was not granted. Please use photo upload instead.");
-          setActiveTab("upload");
-        });
-    } else {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach((track) => track.stop());
-        setCameraStream(null);
-      }
+  // Initialize or teardown camera stream reliably without bouncing away from the camera tab
+  useEffect(() => {
+    let cancelled = false;
+
+    if (activeTab !== "camera") {
+      stopCameraStream();
+      setIsCameraStarting(false);
+      return;
     }
 
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        "Live camera is unavailable in this browser or requires HTTPS / localhost. Use Photo Upload instead."
+      );
+      setIsCameraStarting(false);
+      setIsCameraActive(false);
+      return;
+    }
+
+    setCameraError(null);
+    setIsCameraStarting(true);
+    setIsCameraActive(false);
+
+    navigator.mediaDevices
+      .getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      })
+      .then((s) => {
+        if (cancelled) {
+          s.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = s;
+        if (videoRef.current) {
+          videoRef.current.srcObject = s;
+          videoRef.current.play().catch(() => {});
+        }
+        setIsCameraActive(true);
+        setIsCameraStarting(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.warn("Camera access denied or unavailable:", err);
+        setCameraError(
+          "Camera permission was blocked or no camera was found. Allow camera access and tap Retry, or switch to Photo Upload."
+        );
+        setIsCameraStarting(false);
+        setIsCameraActive(false);
+      });
+
     return () => {
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-      }
+      cancelled = true;
+      stopCameraStream();
     };
-  }, [activeTab]);
+  }, [activeTab, cameraRetryKey]);
 
   const handleCaptureFrame = () => {
     if (!videoRef.current) return;
@@ -136,7 +174,7 @@ export function Scanner({
       return;
     }
     if (!/^\d{6,14}$/.test(clean)) {
-      setBarcodeError("Barcode must contain between 6 and 14 digits.");
+      setBarcodeError("Barcode must be 6 to 14 digits.");
       return;
     }
     if (onBarcodeScan) {
@@ -154,17 +192,17 @@ export function Scanner({
 
   return (
     <div className="w-full rounded-2xl bg-white border border-[#EAE6DF] p-4 sm:p-7 space-y-5 shadow-sm hover:shadow-md transition-shadow">
-      {/* Scanner Header */}
+      {/* Header */}
       <div className="border-b border-[#F0EBE1] pb-3">
         <h2 className="font-serif font-bold text-xl text-[#1C1917] tracking-tight">
-          Package & Barcode Scanner
+          Scan a Label
         </h2>
         <p className="text-xs text-[#78716C] mt-0.5">
           {activeTab === "upload"
-            ? "Upload a clear photo of product packaging or ingredient list"
+            ? "Upload a photo of the ingredient list."
             : activeTab === "camera"
-            ? "Point your camera directly at the ingredient panel or nutrition box"
-            : "Lookup products directly via international UPC/EAN food registry"}
+            ? "Point your camera at the ingredient list."
+            : "Look up a product by barcode."}
         </p>
       </div>
 
@@ -252,18 +290,7 @@ export function Scanner({
               <div className="absolute bottom-3 left-3 w-5 h-5 border-b-2 border-l-2 border-emerald-400 pointer-events-none shadow-[0_0_10px_#10B981]" />
               <div className="absolute bottom-3 right-3 w-5 h-5 border-b-2 border-r-2 border-emerald-400 pointer-events-none shadow-[0_0_10px_#10B981]" />
 
-              {/* Top HUD Telemetry Info */}
-              <div className="absolute top-3 inset-x-3.5 flex items-center justify-between pointer-events-none text-[11px] font-mono z-20">
-                <span className="bg-slate-950/85 backdrop-blur-md border border-emerald-500/40 text-emerald-300 px-2.5 py-1 rounded-md flex items-center gap-1.5 shadow-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  OPTICAL OCR ACTIVE
-                </span>
-                <span className="bg-slate-950/85 backdrop-blur-md border border-slate-700 text-slate-300 px-2.5 py-1 rounded-md shadow-sm">
-                  TAQWALENS ENGINE
-                </span>
-              </div>
-
-              {/* Active Laser Scanline Animation (when isLoading is true) */}
+              {/* Active Scanning Overlay (only when loading) */}
               {isLoading && (
                 <>
                   <motion.div
@@ -277,21 +304,10 @@ export function Scanner({
 
                   <div className="absolute inset-0 bg-emerald-500/[0.04] pointer-events-none" />
 
-                  {/* High-Tech Telemetry Status HUD */}
-                  <div className="absolute bottom-3 inset-x-3.5 z-20 flex items-center justify-between gap-2 bg-slate-950/90 backdrop-blur-md border border-emerald-500/50 px-3.5 py-2 rounded-xl text-white shadow-xl">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0" />
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold block tracking-wider">
-                          PROCESSING TELEMETRY
-                        </span>
-                        <span className="text-xs text-slate-100 font-medium block truncate">
-                          {statusText || "Cross-matching additives against certified Fiqh database..."}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md font-semibold shrink-0">
-                      LIVE AUDIT
+                  <div className="absolute bottom-3 inset-x-3.5 z-20 flex items-center gap-2.5 bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 px-3.5 py-2.5 rounded-xl text-white shadow-xl">
+                    <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0" />
+                    <span className="text-xs text-slate-100 font-medium truncate">
+                      {statusText || "Scanning label..."}
                     </span>
                   </div>
                 </>
@@ -362,72 +378,78 @@ export function Scanner({
             </div>
           )
         ) : activeTab === "camera" ? (
-          /* Live Camera Viewfinder */
+          /* Live Camera Viewfinder with Permission / Retry UI */
           <div className="relative w-full rounded-xl overflow-hidden bg-[#1C1917] aspect-video flex items-center justify-center border border-[#EAE6DF]">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover ${isCameraActive ? "opacity-100" : "opacity-0"}`}
             />
 
-            {/* Frame Focus Guides */}
-            <div className="absolute inset-6 sm:inset-8 border border-white/40 rounded-lg pointer-events-none flex items-center justify-center">
-              <span className="text-white/80 text-[11px] sm:text-xs font-medium bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">
-                Align ingredient panel inside frame
-              </span>
-            </div>
+            {isCameraActive ? (
+              <>
+                <div className="absolute inset-6 sm:inset-8 border border-white/40 rounded-lg pointer-events-none flex items-center justify-center">
+                  <span className="text-white/80 text-[11px] sm:text-xs font-medium bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">
+                    Align ingredient list inside frame
+                  </span>
+                </div>
 
-            {/* Shutter Button */}
-            <div className="absolute bottom-4 sm:bottom-5 inset-x-0 flex justify-center">
-              <button
-                type="button"
-                onClick={handleCaptureFrame}
-                className="w-14 h-14 rounded-full bg-white border-4 border-white/50 flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all text-[#1E3A2F]"
-                title="Capture Photo"
-              >
-                <Camera className="w-6 h-6 text-[#1E3A2F]" />
-              </button>
-            </div>
+                <div className="absolute bottom-4 sm:bottom-5 inset-x-0 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleCaptureFrame}
+                    className="w-14 h-14 rounded-full bg-white border-4 border-white/50 flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all text-[#1E3A2F]"
+                    title="Capture photo"
+                  >
+                    <Camera className="w-6 h-6 text-[#1E3A2F]" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#FAF8F5] text-[#1C1917]">
+                <div className="w-11 h-11 rounded-full bg-white border border-[#EAE6DF] flex items-center justify-center text-[#1E3A2F]">
+                  {isCameraStarting ? (
+                    <RefreshCw className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Camera className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="space-y-1 max-w-xs">
+                  <p className="text-sm font-semibold">
+                    {isCameraStarting ? "Starting camera..." : "Camera access needed"}
+                  </p>
+                  <p className="text-xs text-[#78716C] leading-relaxed">
+                    {isCameraStarting
+                      ? "Please allow camera permission in your browser prompt."
+                      : cameraError || "Unable to start live camera preview."}
+                  </p>
+                </div>
+                {!isCameraStarting && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setCameraRetryKey((k) => k + 1)}
+                      className="px-4 py-2 rounded-full bg-[#1E3A2F] text-white text-xs font-semibold hover:bg-[#2D5A46] transition-colors"
+                    >
+                      Try Again
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("upload")}
+                      className="px-4 py-2 rounded-full bg-white border border-[#EAE6DF] text-[#1C1917] text-xs font-medium hover:bg-[#F5F2EB] transition-colors"
+                    >
+                      Use Photo Upload
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
-          /* Animated Holographic Barcode Scanner Viewport */
+          /* Barcode Input Viewport */
           <div className="space-y-4">
-            <div className="relative w-full rounded-xl overflow-hidden bg-gradient-to-b from-[#1C1917] to-[#121110] p-6 text-white border border-[#2D2A26] flex flex-col items-center justify-center min-h-[200px]">
-              {/* Animated 3D Holographic Laser Sweep */}
-              <div className="absolute inset-x-8 top-0 bottom-0 pointer-events-none overflow-hidden">
-                <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-[#22C55E] to-transparent shadow-[0_0_12px_#22C55E] animate-[bounce_2.5s_infinite_ease-in-out]" />
-              </div>
-
-              {/* Barcode Hologram Visual */}
-              <div className="relative z-10 flex flex-col items-center gap-3">
-                <div className="flex items-center gap-1.5 opacity-80">
-                  {Array.from({ length: 28 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="bg-white/80 rounded-xs"
-                      style={{
-                        width: i % 4 === 0 ? "4px" : i % 3 === 0 ? "2.5px" : "1.5px",
-                        height: i % 5 === 0 ? "44px" : "36px",
-                      }}
-                    />
-                  ))}
-                </div>
-                <span className="text-[11px] font-mono tracking-widest text-emerald-400/90 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                  OPTICAL BARCODE REGISTRY
-                </span>
-              </div>
-
-              {/* Scanner Reticle Corners */}
-              <div className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-emerald-500/70" />
-              <div className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-emerald-500/70" />
-              <div className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-emerald-500/70" />
-              <div className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-emerald-500/70" />
-            </div>
-
-            {/* Barcode Input Form */}
             <form onSubmit={handleBarcodeSubmit} className="space-y-3">
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
@@ -437,7 +459,7 @@ export function Scanner({
                     pattern="[0-9]*"
                     value={barcodeInput}
                     onChange={(e) => setBarcodeInput(e.target.value)}
-                    placeholder="Enter 8 to 13-digit barcode (e.g. 5410126006957)..."
+                    placeholder="Enter 6 to 14 digit barcode (e.g. 5410126006957)"
                     className="w-full px-4 py-2.5 rounded-xl border border-[#D6D0C4] bg-[#FAF8F5] text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none focus:border-[#1E3A2F] focus:ring-2 focus:ring-[#1E3A2F]/10 min-h-[44px]"
                   />
                   {barcodeInput && (
@@ -521,10 +543,10 @@ export function Scanner({
               </div>
               <div className="text-center space-y-1 px-4">
                 <h4 className="text-sm font-serif font-bold text-[#1C1917]">
-                  Auditing Ingredient Compliance
+                  Scanning label...
                 </h4>
                 <p className="text-xs text-[#78716C]">
-                  {statusText || "Verifying additives against authentic standards..."}
+                  {statusText || "Checking ingredients..."}
                 </p>
               </div>
             </motion.div>

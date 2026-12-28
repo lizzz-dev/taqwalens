@@ -462,21 +462,19 @@ export default function Home() {
           {/* LEFT COLUMN (Desktop col-span-7 / col-span-6):
               Primary Interactive Terminal: Badge, Headline, Scanner Bay, and Live Audit Results */}
           <div className="lg:col-span-7 flex flex-col items-start space-y-6 w-full">
-            {/* Mindful Badge */}
+            {/* Badge */}
             <div className="text-xs font-semibold tracking-wider uppercase text-emerald-800 bg-emerald-50/80 border border-emerald-200/60 px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Multi-Madhhab E-Code &amp; Ingredient Auditor</span>
+              <span>Halal E-Code Checker</span>
             </div>
 
             {/* Studio Header Typography */}
             <div>
               <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-serif font-medium text-slate-900 leading-[1.15] tracking-tight">
-                Scan Ingredients. <br />
-                Verify Sourcing. <br />
-                <span className="text-[#1E3A2F]">Eat with Certainty.</span>
+                Check any food label in seconds.
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mt-4 mb-2">
-                Photograph any snack, beverage, or grocery label (or look up barcodes directly) to instantly detect hidden animal derivatives, E-codes, allergens, and verified Halal standards.
+                Upload a label photo or enter a barcode to check ingredients and E-codes.
               </p>
             </div>
 
@@ -538,15 +536,21 @@ export default function Home() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-serif font-bold text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                      Compliance Audit Dossier
+                      Audit Results
                     </h3>
                   </div>
                   <p className="text-xs sm:text-sm text-[#78716C] mt-1">
-                    Optical evaluation and juristic additive matching completed under{" "}
-                    <span className="font-semibold text-[#1C1917] uppercase tracking-wider">
-                      {auditResult.madhhab_profile || selectedMadhhab}
+                    Checked under{" "}
+                    <span className="font-semibold text-[#1C1917]">
+                      {(auditResult.madhhab_profile || selectedMadhhab) === "hanafi"
+                        ? "Hanafi"
+                        : (auditResult.madhhab_profile || selectedMadhhab) === "shafii"
+                        ? "Shafi'i"
+                        : (auditResult.madhhab_profile || selectedMadhhab) === "strict"
+                        ? "Strict"
+                        : "Standard"}
                     </span>{" "}
-                    school.
+                    profile.
                   </p>
                 </div>
 
@@ -554,10 +558,10 @@ export default function Home() {
                   <button
                     onClick={() => handleOpenCertificateInNewTab(auditResult)}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1E3A2F] text-white text-xs font-bold hover:bg-[#2D5A46] transition-all shadow-sm active:scale-95 min-h-[40px]"
-                    title="Open official compliance certificate in a separate browser tab"
+                    title="Open printable product report in a new tab"
                   >
                     <Award className="w-4 h-4 text-[#D4AF37]" />
-                    <span>View Certificate Dossier ↗</span>
+                    <span>Print Report</span>
                   </button>
 
                   <button

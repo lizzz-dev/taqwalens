@@ -92,9 +92,6 @@ export function Navbar({
             <span className="font-serif font-bold text-xl sm:text-2xl tracking-[0.02em] text-slate-900 leading-none select-none group-hover:text-[#1E3A2F] transition-colors">
               TaqwaLens
             </span>
-            <p className="text-[9px] sm:text-[10px] text-slate-500 tracking-[0.08em] uppercase font-medium mt-0.5 hidden xl:block">
-              Mindful Food & Ingredient Auditor
-            </p>
           </div>
         </button>
 

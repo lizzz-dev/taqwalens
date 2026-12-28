@@ -4,9 +4,25 @@ import React, { useEffect, useState } from "react";
 import { Mail, Send, Copy, Check, ExternalLink, HelpCircle } from "lucide-react";
 import { AuditResponse } from "../lib/types";
 
-/** Deduplicates redundant bullet labels such as "Vanilla Extract (Vanilla Extract)". */
+/** Deduplicates redundant bullet labels like "Vanilla Extract (Vanilla Extract)" or repeated raw text. */
 function sanitizeEmailDraft(raw: string): string {
-  return raw.replace(/^([-•]\s*)(.+?)\s*\(\2\)\s*$/gim, "$1$2");
+  return raw
+    .split("\n")
+    .map((line) => {
+      const match = line.match(/^([-•*]\s*)(.+?)\s*\(([^)]+)\)\s*$/);
+      if (!match) return line;
+      const [, prefix, name, paren] = match;
+      const normName = name.trim().toLowerCase();
+      const normParen = paren.trim().toLowerCase();
+      if (!normParen || normName === normParen || normName.includes(normParen)) {
+        return `${prefix}${name.trim()}`;
+      }
+      if (normParen.includes(normName)) {
+        return `${prefix}${paren.trim()}`;
+      }
+      return line;
+    })
+    .join("\n");
 }
 
 interface InquiryDrawerProps {
@@ -80,7 +96,7 @@ export function InquiryDrawer({ audit }: InquiryDrawerProps) {
               )}
             </h3>
             <p className="text-xs text-[#78716C] mt-0.5">
-              Directly clarify plant vs. animal origin with the food manufacturer in one click.
+              Copy this message to ask the brand about ingredient sourcing.
             </p>
           </div>
         </div>

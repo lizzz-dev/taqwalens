@@ -29,6 +29,19 @@ interface VerdictCardProps {
 
 type ConfidenceLevel = "High" | "Medium" | "Low";
 
+function formatMadhhabName(profile?: string): string {
+  switch ((profile || "standard").toLowerCase()) {
+    case "hanafi":
+      return "Hanafi";
+    case "shafii":
+      return "Shafi'i";
+    case "strict":
+      return "Strict";
+    default:
+      return "Standard";
+  }
+}
+
 function computeEvidenceStats(audit: AuditResponse) {
   const totalIngredients = audit.ingredients.length;
   const unverifiedCount = audit.ingredients.filter((i) => i.status === "NEEDS_REVIEW").length;
@@ -180,16 +193,16 @@ export function VerdictCard({
                 {audit.madhhab_profile && (
                   <>
                     <span>•</span>
-                    <span className="inline-flex items-center gap-1 text-[#44403C] capitalize font-medium">
+                    <span className="inline-flex items-center gap-1 text-[#44403C] normal-case font-medium">
                       <Scale className="w-3 h-3 text-[#1E3A2F]" />
-                      {audit.madhhab_profile} Profile
+                      {formatMadhhabName(audit.madhhab_profile)} Profile
                     </span>
                   </>
                 )}
                 {showOfflineBadge && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCF7ED] border border-[#D4AF37]/60 text-[#92400E] text-[10px] font-semibold normal-case tracking-normal">
                     <Database className="w-3 h-3 text-[#B45309]" />
-                    <span>Demo Sample (Offline Cache)</span>
+                    <span>Sample Result</span>
                   </span>
                 )}
               </div>
@@ -275,15 +288,10 @@ export function VerdictCard({
             </div>
           </div>
 
-          {/* Core Findings & Technical Analysis */}
-          <div className="space-y-2">
-            <h3 className="text-xs uppercase tracking-wider text-[#78716C] font-semibold">
-              Dietary Findings &amp; Analysis
-            </h3>
-            <p className="text-sm sm:text-base text-[#44403C] leading-relaxed font-normal">
-              {audit.verdict_summary}
-            </p>
-          </div>
+          {/* Summary */}
+          <p className="text-sm sm:text-base text-[#44403C] leading-relaxed font-normal">
+            {audit.verdict_summary}
+          </p>
 
           {/* Extracted Label Evidence Strip (Verbatim snippets for flagged Haram / Mushbooh items) */}
           {flaggedEvidenceItems.length > 0 && (

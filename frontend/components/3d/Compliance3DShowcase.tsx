@@ -420,46 +420,28 @@ export function Compliance3DShowcase({ indexedCount = 0 }: { indexedCount?: numb
       <div className="relative w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center z-10">
         {/* Left Information Column */}
         <div className="lg:col-span-5 flex flex-col justify-center space-y-3.5 pr-0 lg:pr-4">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50/90 border border-emerald-200/80 px-3 py-1 rounded-full w-fit shadow-2xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Authoritative Halal Trust Seal</span>
-          </div>
-
           <h3 className="font-serif font-bold text-xl sm:text-2xl text-[#1C1917] leading-tight">
-            Continuous Multi-Jurisdiction Ingredient Audit
+            Additive Coverage &amp; Sources
           </h3>
 
           <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
-            Every additive and processing aid audited by TaqwaLens is cross-referenced against authoritative international Halal standards, including{" "}
-            <strong className="text-[#1C1917] font-semibold">JAKIM MS 1500:2019</strong>,{" "}
+            Ingredient checks reference <strong className="text-[#1C1917] font-semibold">JAKIM MS 1500</strong>,{" "}
             <strong className="text-[#1C1917] font-semibold">IFANCA</strong>, and{" "}
-            <strong className="text-[#1C1917] font-semibold">Codex Alimentarius Class 1</strong>.
+            <strong className="text-[#1C1917] font-semibold">Codex Alimentarius</strong> notes.
           </p>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div className="p-2.5 rounded-xl bg-white border border-[#EAE6DF] shadow-2xs">
-              <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Database Depth</span>
+              <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Database</span>
               <span className="text-xs font-bold text-[#1E3A2F]">
-                {indexedCount > 0 ? `${indexedCount} Indexed Additives` : "Indexed E-Code Database"}
+                {indexedCount > 0 ? `${indexedCount} Additives` : "Additives Index"}
               </span>
             </div>
 
             <div className="p-2.5 rounded-xl bg-white border border-[#EAE6DF] shadow-2xs">
-              <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Madhhab Coverage</span>
-              <span className="text-xs font-bold text-[#1E3A2F]">All 4 Primary Schools</span>
+              <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Profiles</span>
+              <span className="text-xs font-bold text-[#1E3A2F]">4 Madhhabs</span>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-1 text-[11px] text-[#78716C]">
-            <span className="flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              100% Upright Legibility
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              Drag to Inspect 3D Luster
-            </span>
           </div>
         </div>
 
@@ -467,10 +449,9 @@ export function Compliance3DShowcase({ indexedCount = 0 }: { indexedCount?: numb
         <div className="lg:col-span-7 w-full h-[270px] sm:h-[310px] rounded-xl relative cursor-grab active:cursor-grabbing touch-pan-y flex items-center justify-center">
           <div ref={containerRef} className="w-full h-full touch-pan-y" />
 
-          {/* Interactive Hint / Status Badge */}
-          <div className="absolute bottom-2 right-2 text-[10px] font-mono text-[#78716C] bg-white/80 backdrop-blur-xs px-2.5 py-1 rounded-md border border-[#EAE6DF] shadow-2xs pointer-events-none flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Interactive 3D Crest • Springs Back to Center</span>
+          {/* Interactive Hint */}
+          <div className="absolute bottom-2 right-2 text-[10px] font-mono text-[#78716C] bg-white/80 backdrop-blur-xs px-2.5 py-1 rounded-md border border-[#EAE6DF] shadow-2xs pointer-events-none">
+            Drag to rotate
           </div>
         </div>
       </div>

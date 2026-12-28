@@ -22,12 +22,60 @@ interface AskSheikhAIProps {
   madhhab?: MadhhabProfile;
 }
 
-const DEFAULT_PROMPTS = [
-  "Why is E471 or animal enzymes doubtful here?",
-  "What is the exact Hanafi ruling on this product?",
-  "Can you recommend 3 Halal-certified alternative brands?",
-  "Is there any risk of cross-contamination or hidden lard?",
-];
+function formatMadhhabLabel(madhhab: MadhhabProfile): string {
+  switch (madhhab) {
+    case "hanafi":
+      return "Hanafi";
+    case "shafii":
+      return "Shafi'i";
+    case "strict":
+      return "Strict";
+    default:
+      return "Standard";
+  }
+}
+
+function buildSuggestedPrompts(
+  productName: string,
+  additives: Array<{ code?: string; name?: string; halal_status?: string }>,
+  madhhab: MadhhabProfile
+): string[] {
+  const madhhabLabel = formatMadhhabLabel(madhhab);
+  const uniqueAdditives: Array<{ label: string; status: string }> = [];
+
+  for (const item of additives) {
+    const label = (item.code || item.name || "").trim();
+    if (!label) continue;
+    if (uniqueAdditives.some((a) => a.label.toLowerCase() === label.toLowerCase())) continue;
+    uniqueAdditives.push({
+      label,
+      status: (item.halal_status || "flagged").toUpperCase(),
+    });
+  }
+
+  if (uniqueAdditives.length === 0) {
+    return [
+      `Why is ${productName} considered permissible?`,
+      `What is the ${madhhabLabel} ruling on ${productName}?`,
+      `What should I check on the label before buying?`,
+    ];
+  }
+
+  const first = uniqueAdditives[0];
+  const firstReason =
+    first.status === "HARAM"
+      ? `Why is ${first.label} Haram here?`
+      : `Why is ${first.label} doubtful here?`;
+
+  const prompts = [firstReason];
+  if (uniqueAdditives.length > 1) {
+    prompts.push(`Can you explain ${uniqueAdditives[1].label} on this label?`);
+  }
+  prompts.push(`What is the ${madhhabLabel} ruling on ${productName}?`);
+  prompts.push(`What are Halal alternatives to ${productName}?`);
+
+  return prompts.slice(0, 4);
+}
 
 /** Safely renders inline **bold** and *italic* markdown tokens without leaving raw asterisks. */
 function renderInlineMarkdown(text: string): React.ReactNode[] {
@@ -57,13 +105,16 @@ export function AskSheikhAI({
   additives = [],
   madhhab = "standard",
 }: AskSheikhAIProps) {
+  const madhhabLabel = formatMadhhabLabel(madhhab);
+  const suggestedPrompts = buildSuggestedPrompts(productName, additives, madhhab);
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "initial-msg",
       sender: "scholar",
-      text: `**As-salāmu ʿalaykum wa-raḥmatullāhi wa-barakātuh.**\n\nI am your AI Juristic Assistant for **${productName}** (${verdict}). Ask me any question regarding additive origins, Madhhab discrepancies (Hanafi vs Shafi'i), the doctrine of *Istihālah* (transformation), or request certified Halal substitutes.`,
-      modelUsed: "TaqwaLens Fiqh Al-At'imah Engine",
-      citations: ["JAKIM MS 1500:2019", "Classical Fiqh Compendium"],
+      text: `Ask any question about **${productName}** (${verdict}), its additives, or ${madhhabLabel} rulings.`,
+      modelUsed: "Quick Fiqh Q&A",
+      citations: ["JAKIM MS 1500 notes"],
       timestamp: "Just now",
     },
   ]);
@@ -128,9 +179,9 @@ export function AskSheikhAI({
       const errorMsg: Message = {
         id: `error-${Date.now()}`,
         sender: "scholar",
-        text: `**Notice:** I was unable to connect to the cloud scholar network, but based on our offline Fiqh knowledge base: for **${productName}**, if any ingredient is flagged as Mushbooh (such as E471, animal rennet, or carmine E120), you are encouraged to adopt the precautionary position (*Wara'*) until certified Halal origin is proven by the manufacturer.`,
-        modelUsed: "Offline Fiqh Knowledge Base",
-        citations: ["JAKIM Halal Standard", "40 Hadith of Imam An-Nawawi"],
+        text: `Unable to reach the Q&A server right now. For **${productName}**, check the ingredient notes above and avoid doubtful items (*Wara'*) until the source is confirmed.`,
+        modelUsed: "Offline Notes",
+        citations: ["MS 1500 reference notes"],
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -153,18 +204,18 @@ export function AskSheikhAI({
                 Ask Sheikh AI
               </h4>
               <span className="text-[10px] font-mono uppercase bg-[#D4AF37]/20 text-[#F5E084] border border-[#D4AF37]/40 px-2 py-0.5 rounded-full font-bold">
-                Juristic Advisor
+                Quick Fiqh Q&amp;A
               </span>
             </div>
             <p className="text-xs text-[#FAF8F5]/80">
-              Interactive Halal jurisprudence & food science Q&A for {productName}
+              Ask about {productName} ingredients or rulings.
             </p>
           </div>
         </div>
 
         <div className="hidden sm:flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
           <Scale className="w-3.5 h-3.5 text-[#D4AF37]" />
-          <span className="capitalize">{madhhab} Fiqh Active</span>
+          <span>{madhhabLabel}</span>
         </div>
       </div>
 
@@ -173,7 +224,7 @@ export function AskSheikhAI({
         <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider flex items-center gap-1 mr-0.5">
           <Sparkles className="w-3 h-3 text-[#D4AF37]" /> Suggested:
         </span>
-        {DEFAULT_PROMPTS.map((prompt, idx) => (
+        {suggestedPrompts.map((prompt, idx) => (
           <button
             key={idx}
             type="button"
@@ -248,7 +299,7 @@ export function AskSheikhAI({
               <Loader2 className="w-4 h-4 animate-spin" />
             </div>
             <div className="bg-white border border-[#EAE6DF] rounded-2xl px-4 py-2.5 shadow-2xs">
-              <span className="italic">Consulting classical fiqh texts and additive databases...</span>
+              <span className="italic">Checking notes...</span>
             </div>
           </div>
         )}
