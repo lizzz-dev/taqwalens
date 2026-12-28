@@ -181,10 +181,19 @@ def _classify_ingredient(raw_text: str, madhhab: str = "standard") -> Ingredient
     )
 
 
+def _format_flagged_item_line(item: IngredientItem) -> str:
+    """Avoid duplicating identical labels like 'Vanilla Extract (Vanilla Extract)'."""
+    name_clean = item.name.strip()
+    raw_clean = item.raw_text.strip()
+    if not raw_clean or raw_clean.lower() == name_clean.lower():
+        return f"• {name_clean}"
+    return f"• {name_clean} ({raw_clean})"
+
+
 def generate_inquiry_drafts(product_name: str, brand: Optional[str], flagged_items: List[IngredientItem]) -> Tuple[str, str, InquiryDrafts]:
     """Generate pre-composed inquiry email and Twitter/X post for Mushbooh items."""
     brand_display = brand if brand else "Consumer Care"
-    flagged_names = [f"• {item.name} ({item.raw_text})" for item in flagged_items]
+    flagged_names = [_format_flagged_item_line(item) for item in flagged_items]
     flagged_summary_text = "\n".join(flagged_names) if flagged_names else "• Ambiguous emulsifiers/enzymes"
 
     email_subject = f"Dietary Compliance & Ingredient Source Inquiry: {product_name}"

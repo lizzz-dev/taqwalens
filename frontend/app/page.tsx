@@ -1,10 +1,20 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { Navbar } from "../components/Navbar";
 import { Scanner } from "../components/Scanner";
-import { AuditPreviewCard } from "../components/AuditPreviewCard";
+
+const ProductLens3D = dynamic(
+  () => import("../components/3d/ProductLens3D").then((mod) => mod.ProductLens3D),
+  { ssr: false }
+);
+
+const Compliance3DShowcase = dynamic(
+  () => import("../components/3d/Compliance3DShowcase").then((mod) => mod.Compliance3DShowcase),
+  { ssr: false }
+);
 import { VerdictCard } from "../components/VerdictCard";
 import { IngredientGrid } from "../components/IngredientGrid";
 import { InquiryDrawer } from "../components/InquiryDrawer";
@@ -426,7 +436,7 @@ export default function Home() {
         onResetToStart={handleResetToStart}
       />
 
-      <main className="relative z-10 flex-1 w-full space-y-8 sm:space-y-12">
+      <main className="relative z-10 flex-1 w-full space-y-4 sm:space-y-6">
         {/* Error Notification Toast */}
         {errorMessage && (
           <div className="max-w-7xl mx-auto px-6 pt-4">
@@ -448,7 +458,7 @@ export default function Home() {
         {/* ------------------------------------------------------------- */}
         {/* BALANCED SIDE-BY-SIDE INTERACTIVE PRODUCT STUDIO              */}
         {/* ------------------------------------------------------------- */}
-        <section className="pt-6 pb-16 px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <section className="pt-6 pb-8 px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* LEFT COLUMN (Desktop col-span-7 / col-span-6):
               Primary Interactive Terminal: Badge, Headline, Scanner Bay, and Live Audit Results */}
           <div className="lg:col-span-7 flex flex-col items-start space-y-6 w-full">
@@ -460,7 +470,7 @@ export default function Home() {
 
             {/* Studio Header Typography */}
             <div>
-              <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-serif font-normal text-slate-900 leading-[1.15] tracking-tight">
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-serif font-medium text-slate-900 leading-[1.15] tracking-tight">
                 Scan Ingredients. <br />
                 Verify Sourcing. <br />
                 <span className="text-[#1E3A2F]">Eat with Certainty.</span>
@@ -493,11 +503,11 @@ export default function Home() {
           </div>
 
           {/* RIGHT COLUMN (Desktop col-span-5):
-              TOP: Crisp Framer Motion Live Label Audit Preview (zero WebGL risk)
-              BOTTOM: Instant Test Lab Presets (1-Click Demo with Offline Cache) */}
+              TOP: Interactive 3D Packaging & Magnifying Lens Model
+              BOTTOM: Instant Test Lab Presets (2x2 Balanced Grid with Offline Cache) */}
           <div className="lg:col-span-5 flex flex-col space-y-5 w-full lg:sticky lg:top-20">
             <div className="w-full">
-              <AuditPreviewCard indexedCount={indexedCount} />
+              <ProductLens3D />
             </div>
 
             <div className="w-full">
@@ -570,7 +580,6 @@ export default function Home() {
                 <VerdictCard
                   audit={auditResult}
                   isOfflineCache={isOfflineDemo}
-                  onOpenCertificate={() => handleOpenCertificateInNewTab(auditResult)}
                 />
               </div>
 
@@ -597,8 +606,13 @@ export default function Home() {
           )}
         </AnimatePresence>
 
+        {/* Interactive 3D Halal Trust Seal Showcase */}
+        <div className="max-w-7xl mx-auto px-6 pt-2 pb-4 w-full">
+          <Compliance3DShowcase indexedCount={indexedCount} />
+        </div>
+
         {/* Authoritative Educational Notice */}
-        <div className="max-w-7xl mx-auto px-6 pb-12">
+        <div className="max-w-7xl mx-auto px-6 pt-2 pb-8">
           <Disclaimer />
         </div>
       </main>

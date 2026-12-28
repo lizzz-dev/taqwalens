@@ -205,8 +205,22 @@ export function Logo3D({ className = "w-11 h-11 sm:w-12 sm:h-12" }: { className?
 
       {/* Fallback while loading */}
       {!isReady && (
-        <div className="absolute inset-0 flex items-center justify-center text-[#D4AF37] font-bold text-sm animate-pulse z-20">
-          ✦
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center text-[#D4AF37] animate-pulse z-20"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 3l7 3v5c0 4.8-3 8.8-7 10-4-1.2-7-5.2-7-10V6l7-3z" fill="currentColor" fillOpacity="0.18" />
+            <path d="M12 8.2c.6 1.8 1.9 3.1 3.7 3.7-1.8.6-3.1 1.9-3.7 3.7-.6-1.8-1.9-3.1-3.7-3.7 1.8-.6 3.1-1.9 3.7-3.7z" fill="currentColor" stroke="none" />
+          </svg>
         </div>
       )}
     </div>

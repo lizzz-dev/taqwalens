@@ -29,6 +29,28 @@ const DEFAULT_PROMPTS = [
   "Is there any risk of cross-contamination or hidden lard?",
 ];
 
+/** Safely renders inline **bold** and *italic* markdown tokens without leaving raw asterisks. */
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export function AskSheikhAI({
   productName,
   verdict,
@@ -147,16 +169,17 @@ export function AskSheikhAI({
       </div>
 
       {/* Suggested Quick Prompt Pills */}
-      <div className="px-4 py-2.5 bg-[#FAF8F5] border-b border-[#EAE6DF] flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
-        <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider shrink-0 flex items-center gap-1">
+      <div className="px-4 py-3 bg-[#FAF8F5] border-b border-[#EAE6DF] flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider flex items-center gap-1 mr-0.5">
           <Sparkles className="w-3 h-3 text-[#D4AF37]" /> Suggested:
         </span>
         {DEFAULT_PROMPTS.map((prompt, idx) => (
           <button
             key={idx}
+            type="button"
             onClick={() => handleSend(prompt)}
             disabled={isLoading}
-            className="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#EAE6DF] hover:border-[#1E3A2F]/50 text-[#1C1917] text-[11px] font-medium transition-all active:scale-95 disabled:opacity-50"
+            className="px-2.5 py-1 rounded-full bg-white border border-[#EAE6DF] hover:border-[#1E3A2F]/50 text-[#1C1917] text-[11px] font-medium transition-colors active:scale-95 disabled:opacity-50"
           >
             {prompt}
           </button>
@@ -188,26 +211,15 @@ export function AskSheikhAI({
                 }`}
               >
                 <div className="whitespace-pre-line space-y-1">
-                  {m.text.split("\n").map((line, idx) => {
-                    // Quick bold parser for markdown **bold**
-                    if (line.includes("**")) {
-                      const parts = line.split("**");
-                      return (
-                        <p key={idx} className="leading-relaxed">
-                          {parts.map((p, pIdx) =>
-                            pIdx % 2 === 1 ? (
-                              <strong key={pIdx} className="font-bold">
-                                {p}
-                              </strong>
-                            ) : (
-                              p
-                            )
-                          )}
-                        </p>
-                      );
-                    }
-                    return line ? <p key={idx}>{line}</p> : <div key={idx} className="h-1.5" />;
-                  })}
+                  {m.text.split("\n").map((line, idx) =>
+                    line.trim() ? (
+                      <p key={idx} className="leading-relaxed">
+                        {renderInlineMarkdown(line)}
+                      </p>
+                    ) : (
+                      <div key={idx} className="h-1.5" />
+                    )
+                  )}
                 </div>
 
                 {/* Citations & Metadata footer for scholar */}

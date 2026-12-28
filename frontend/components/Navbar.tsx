@@ -111,7 +111,7 @@ export function Navbar({
               title="Search certified E-numbers and ingredients (⌘K)"
             >
               <Search className="w-3.5 h-3.5 text-[#1E3A2F]" />
-              <span className="font-medium hidden sm:inline">Search Additives...</span>
+              <span className="font-medium hidden sm:inline whitespace-nowrap">Search E-codes</span>
               <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-slate-50 border border-slate-200/80 rounded text-slate-400">
                 ⌘K
               </kbd>

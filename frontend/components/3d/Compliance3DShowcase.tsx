@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { ShieldCheck, CheckCircle2, Sparkles, RotateCcw } from "lucide-react";
 
-export function Compliance3DShowcase() {
+export function Compliance3DShowcase({ indexedCount = 0 }: { indexedCount?: number }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -36,12 +36,17 @@ export function Compliance3DShowcase() {
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
     camera.position.set(0, 0, 5.2);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.innerHTML = "";
+      container.appendChild(renderer.domElement);
+    } catch {
+      return;
+    }
 
     // 2. High-End Warm Studio Lighting
     const ambientLight = new THREE.AmbientLight(0xfffdf7, 2.4);
@@ -318,7 +323,7 @@ export function Compliance3DShowcase() {
     };
 
     window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerdown", handlePointerDown);
+    container.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointerup", handlePointerUp);
 
     // 4. Smooth Animation Loop
@@ -386,7 +391,7 @@ export function Compliance3DShowcase() {
 
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerdown", handlePointerDown);
+      container.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
       resizeObserver.disconnect();
       cancelAnimationFrame(animId);
@@ -425,7 +430,7 @@ export function Compliance3DShowcase() {
           </h3>
 
           <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
-            Every additive and processing aid audited by TaqwaLens is cross-referenced against authoritative international Halal standards—including{" "}
+            Every additive and processing aid audited by TaqwaLens is cross-referenced against authoritative international Halal standards, including{" "}
             <strong className="text-[#1C1917] font-semibold">JAKIM MS 1500:2019</strong>,{" "}
             <strong className="text-[#1C1917] font-semibold">IFANCA</strong>, and{" "}
             <strong className="text-[#1C1917] font-semibold">Codex Alimentarius Class 1</strong>.
@@ -434,7 +439,9 @@ export function Compliance3DShowcase() {
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div className="p-2.5 rounded-xl bg-white border border-[#EAE6DF] shadow-2xs">
               <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Database Depth</span>
-              <span className="text-xs font-bold text-[#1E3A2F]">370+ Indexed Additives</span>
+              <span className="text-xs font-bold text-[#1E3A2F]">
+                {indexedCount > 0 ? `${indexedCount} Indexed Additives` : "Indexed E-Code Database"}
+              </span>
             </div>
 
             <div className="p-2.5 rounded-xl bg-white border border-[#EAE6DF] shadow-2xs">

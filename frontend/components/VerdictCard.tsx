@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -60,7 +61,30 @@ export function VerdictCard({
   onOpenCertificate,
   isOfflineCache = false,
 }: VerdictCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+
+  // Subtle interactive 3D card tilt
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+
+  const mouseXSpring = useSpring(x, { stiffness: 200, damping: 20 });
+  const mouseYSpring = useSpring(y, { stiffness: 200, damping: 20 });
+
+  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["3deg", "-3deg"]);
+  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-3deg", "3deg"]);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    x.set((e.clientX - rect.left) / rect.width - 0.5);
+    y.set((e.clientY - rect.top) / rect.height - 0.5);
+  };
+
+  const handleMouseLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
 
   const handleCopySummary = () => {
     const text = `TaqwaLens Compliance Audit\nProduct: ${audit.product_name} (${audit.brand || "Unspecified"})\nVerdict: ${audit.overall_verdict}\nJuristic Profile: ${audit.madhhab_profile || "Standard Consensus"}\nFindings: ${audit.verdict_summary}\nChecked via TaqwaLens Ingredient Auditor`;
@@ -79,7 +103,6 @@ export function VerdictCard({
           badgeBg: "bg-[#F0F5F2]",
           badgeBorder: "border-[#CBE0D4]",
           cardBorder: "border-[#CBE0D4]",
-          accentDot: "bg-[#22C55E]",
         };
       case "HARAM":
         return {
@@ -89,7 +112,6 @@ export function VerdictCard({
           badgeBg: "bg-[#FEF2F2]",
           badgeBorder: "border-[#FECACA]",
           cardBorder: "border-[#FECACA]",
-          accentDot: "bg-[#EF4444]",
         };
       case "MUSHBOOH":
         return {
@@ -99,7 +121,6 @@ export function VerdictCard({
           badgeBg: "bg-[#FCF7ED]",
           badgeBorder: "border-[#F5DEB3]",
           cardBorder: "border-[#F5DEB3]",
-          accentDot: "bg-[#F59E0B]",
         };
       default:
         return {
@@ -109,7 +130,6 @@ export function VerdictCard({
           badgeBg: "bg-[#FAF8F5]",
           badgeBorder: "border-[#EAE6DF]",
           cardBorder: "border-[#EAE6DF]",
-          accentDot: "bg-[#A8A29E]",
         };
     }
   };
@@ -130,8 +150,16 @@ export function VerdictCard({
   };
 
   return (
-    <div className="w-full">
-      <div
+    <div style={{ perspective: "1000px" }} className="w-full">
+      <motion.div
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          rotateX,
+          rotateY,
+          transformStyle: "preserve-3d",
+        }}
         className={`relative w-full rounded-2xl bg-white border ${config.cardBorder} p-5 sm:p-8 transition-shadow duration-300 shadow-sm hover:shadow-md`}
       >
         <div className="relative z-10 flex flex-col gap-6">
@@ -172,12 +200,11 @@ export function VerdictCard({
 
             {/* Verdict Badge & Actions */}
             <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-              {/* Status Pill */}
+              {/* Status Pill (icon + label only) */}
               <div
                 className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full border ${config.badgeBorder} ${config.badgeBg} shadow-2xs`}
               >
-                <span className={`w-2.5 h-2.5 rounded-full ${config.accentDot}`} />
-                <StatusIcon className={`w-4 h-4 ${config.textColor}`} />
+                <StatusIcon className={`w-4 h-4 shrink-0 ${config.textColor}`} />
                 <span className={`text-xs sm:text-sm font-semibold tracking-tight ${config.textColor}`}>
                   {config.label}
                 </span>
@@ -356,7 +383,7 @@ export function VerdictCard({
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

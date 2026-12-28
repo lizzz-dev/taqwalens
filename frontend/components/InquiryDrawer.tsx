@@ -1,8 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Mail, Send, Copy, Check, ExternalLink, HelpCircle } from "lucide-react";
 import { AuditResponse } from "../lib/types";
+
+/** Deduplicates redundant bullet labels such as "Vanilla Extract (Vanilla Extract)". */
+function sanitizeEmailDraft(raw: string): string {
+  return raw.replace(/^([-•]\s*)(.+?)\s*\(\2\)\s*$/gim, "$1$2");
+}
 
 interface InquiryDrawerProps {
   audit: AuditResponse;
@@ -11,9 +16,14 @@ interface InquiryDrawerProps {
 export function InquiryDrawer({ audit }: InquiryDrawerProps) {
   const [activeTab, setActiveTab] = useState<"email" | "tweet">("email");
   const [copied, setCopied] = useState<boolean>(false);
+  const cleanedDefaultEmail = sanitizeEmailDraft(audit.inquiry_email);
+  const [emailDraft, setEmailDraft] = useState<string>(cleanedDefaultEmail);
+
+  useEffect(() => {
+    setEmailDraft(sanitizeEmailDraft(audit.inquiry_email));
+  }, [audit.inquiry_email]);
 
   const isMushbooh = audit.overall_verdict === "MUSHBOOH";
-  const emailText = audit.inquiry_email;
   const tweetText = audit.inquiry_tweet;
 
   const handleCopy = (text: string) => {
@@ -42,7 +52,7 @@ export function InquiryDrawer({ audit }: InquiryDrawerProps) {
     const subject = encodeURIComponent(
       audit.inquiry_details?.email.subject || `Ingredient Sourcing Inquiry: ${audit.product_name}`
     );
-    const body = encodeURIComponent(emailText);
+    const body = encodeURIComponent(emailDraft);
     const recipient = audit.inquiry_details?.email.suggested_recipient || "";
     window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
   };
@@ -105,9 +115,12 @@ export function InquiryDrawer({ audit }: InquiryDrawerProps) {
       {/* Tab 1: Formal Email Content */}
       {activeTab === "email" && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#EAE6DF] bg-white p-4 text-xs text-[#44403C] leading-relaxed whitespace-pre-wrap select-all max-h-72 overflow-y-auto font-sans shadow-2xs">
-            {emailText}
-          </div>
+          <textarea
+            value={emailDraft}
+            onChange={(e) => setEmailDraft(e.target.value)}
+            aria-label="Formal brand sourcing inquiry email draft"
+            className="w-full min-h-[220px] rounded-xl border border-[#EAE6DF] bg-white px-4 py-4 sm:px-5 sm:py-5 text-xs sm:text-[13px] text-[#44403C] leading-relaxed font-sans shadow-none resize-y focus:outline-none focus:border-[#1E3A2F]/50"
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <span className="text-xs text-[#78716C]">
@@ -116,7 +129,7 @@ export function InquiryDrawer({ audit }: InquiryDrawerProps) {
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => handleCopy(emailText)}
+                onClick={() => handleCopy(emailDraft)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#EAE6DF] bg-white text-xs font-medium text-[#1C1917] hover:bg-[#FAF8F5] transition-all shadow-2xs active:scale-95"
               >
                 {copied ? (

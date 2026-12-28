@@ -101,7 +101,7 @@ export function AuditPreviewCard({ indexedCount = 0 }: AuditPreviewCardProps) {
 
       {/* Simulated Label Scan Surface */}
       <div className="p-4 sm:p-5 space-y-4 bg-gradient-to-b from-[#FAF8F5] to-white">
-        <div className="relative rounded-xl border border-[#EAE6DF] bg-white p-3.5 overflow-hidden shadow-2xs">
+        <div className="relative rounded-xl border border-[#EAE6DF] bg-white p-3.5 overflow-hidden shadow-none">
           {/* Subtle Vertical Scanning Line Sweep */}
           <motion.div
             aria-hidden="true"
@@ -121,19 +121,13 @@ export function AuditPreviewCard({ indexedCount = 0 }: AuditPreviewCardProps) {
               <span className="text-[#1E3A2F]">OCR + Fiqh Match</span>
             </div>
             <p className="text-xs leading-relaxed text-[#44403C] font-mono">
-              Wheat Flour, Palm Oil, Raising Agent (
-              <span className="px-1 rounded bg-[#F0F5F2] text-[#1E3A2F] font-semibold border border-[#CBE0D4]">
-                E500
-              </span>
-              ), Emulsifier (
-              <span className="px-1 rounded bg-[#FCF7ED] text-[#B45309] font-semibold border border-[#F5DEB3]">
-                E471
-              </span>
-              ), Gelatine (
-              <span className="px-1 rounded bg-[#FEF2F2] text-[#B91C1C] font-semibold border border-[#FECACA]">
-                E441
-              </span>
-              ), Salt.
+              Wheat Flour, Palm Oil, Raising Agent{" ("}
+              <span className="px-1 rounded bg-[#F0F5F2] text-[#1E3A2F] font-semibold border border-[#CBE0D4]">E500</span>
+              {"), "}Emulsifier{" ("}
+              <span className="px-1 rounded bg-[#FCF7ED] text-[#B45309] font-semibold border border-[#F5DEB3]">E471</span>
+              {"), "}Gelatine{" ("}
+              <span className="px-1 rounded bg-[#FEF2F2] text-[#B91C1C] font-semibold border border-[#FECACA]">E441</span>
+              {"), "}Salt.
             </p>
           </div>
         </div>

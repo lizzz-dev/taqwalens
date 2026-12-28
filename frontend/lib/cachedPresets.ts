@@ -3,6 +3,15 @@ import { AuditResponse, IngredientItem, MadhhabProfile, VerdictStatus } from "./
 const DISCLAIMER =
   "TaqwaLens provides educational compliance analysis and is not a religious decree (fatwa). Verify with accredited scholars.";
 
+function formatFlaggedLine(item: IngredientItem): string {
+  const nameClean = item.name.trim();
+  const rawClean = item.raw_text.trim();
+  if (!rawClean || rawClean.toLowerCase() === nameClean.toLowerCase()) {
+    return `- ${nameClean}`;
+  }
+  return `- ${nameClean} (${rawClean})`;
+}
+
 function buildInquiryDrafts(
   productName: string,
   brand: string,
@@ -10,7 +19,7 @@ function buildInquiryDrafts(
 ) {
   const list =
     flaggedItems.length > 0
-      ? flaggedItems.map((item) => `- ${item.name} (${item.raw_text})`).join("\n")
+      ? flaggedItems.map(formatFlaggedLine).join("\n")
       : "- Ambiguous emulsifiers or flavor carriers";
 
   const subject = `Dietary Compliance & Ingredient Source Inquiry: ${productName}`;
