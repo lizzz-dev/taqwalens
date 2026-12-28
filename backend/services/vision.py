@@ -3,7 +3,7 @@ TaqwaLens Vision Service — Anti-Hallucination & Truthful Optical Pipeline
 Strict separation of concerns:
 1. Validates that image is a genuine food packaging label (rejects people, rooms, objects, blur).
 2. Performs faithful OCR extraction without hallucinating ingredients or guessing religious verdicts.
-3. Automatically falls back from Groq Llama 4 Scout Vision to Gemini Vision.
+3. Automatically falls back from Groq Qwen Vision to Gemini Vision.
 """
 
 import base64
@@ -24,8 +24,8 @@ load_dotenv()
 
 logger = logging.getLogger("taqwalens.vision")
 
-GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
-GEMINI_CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
+GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
+GEMINI_CANDIDATE_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"]
 DEFAULT_INVALID_LABEL_MSG = (
     "No ingredient list detected. Please upload a clear photo of the ingredient panel instead of the front of the package."
 )
@@ -186,7 +186,7 @@ def _normalize_vision_payload(data: Any) -> Dict[str, Any]:
 
 
 async def call_groq_vision(image_bytes: bytes) -> dict:
-    """Invoke Groq Llama 4 Scout Vision with base64 image."""
+    """Invoke Groq Vision (qwen/qwen3.8-27b) with base64 image."""
     from groq import AsyncGroq
 
     api_key = os.getenv("GROQ_API_KEY", "").strip()
@@ -310,7 +310,7 @@ async def extract_packaging_data(raw_image_bytes: bytes) -> Tuple[dict, dict]:
     """
     Main vision pipeline:
     1. Preprocesses & compresses image to max 1024x1024.
-    2. Runs Groq Llama 4 Scout Vision.
+    2. Runs Groq Vision (qwen/qwen3.8-27b).
     3. Seamlessly falls back to Gemini Vision on rate limits, timeouts, or errors.
     Returns: (parsed_data, telemetry_metadata)
     """
