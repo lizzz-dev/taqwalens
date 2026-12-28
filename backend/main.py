@@ -151,7 +151,7 @@ async def unhandled_exception_envelope(request: Request, exc: Exception):
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "error": "Internal Server Error",
-            "detail": "An internal error occurred while executing the compliance audit. No system traces are exposed.",
+            "detail": "Could not analyze this image right now. Please try a clear photo of the ingredient list, or use a sample preset.",
             "status_code": 500
         }
     )
@@ -293,24 +293,16 @@ async def audit_product_image(
     # 3. Execute vision analysis (auto-compression & Groq -> Gemini fallback)
     parsed_vision_data, telemetry = await extract_packaging_data(chunk)
 
-    # 4. Strict Non-Food & Invalid Image Detection Guard
-    if not parsed_vision_data.get("is_valid_label", True):
+    # 4. Strict Non-Food & Invalid Image Detection Guard (front-of-pack / missing ingredients -> HTTP 422)
+    extracted_ingredients = parsed_vision_data.get("ingredients") or []
+    if not parsed_vision_data.get("is_valid_label", False) or len(extracted_ingredients) == 0:
         error_msg = parsed_vision_data.get("error_message") or (
-            "No food ingredient panel or E-codes detected. Please capture a clear photo of the packaging label."
+            "No ingredient list detected. Please upload a clear photo of the ingredient panel instead of the front of the package."
         )
-        logger.warning(f"Rejected invalid non-food image: {error_msg}")
+        logger.warning(f"Rejected image without legible ingredient panel: {error_msg}")
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=error_msg
-        )
-
-    # Ensure at least one ingredient was legibly extracted
-    extracted_ingredients = parsed_vision_data.get("ingredients") or []
-    if len(extracted_ingredients) == 0:
-        logger.warning("Rejected packaging image: No legible ingredients extracted.")
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="No food ingredient panel or E-codes detected. Please capture a clear photo of the packaging label."
         )
 
     # 5. Synthesize compliance verdict and inquiry drafts with juristic school profile
