@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="100%" height="100%" role="img" aria-label="TaqwaLens 3D Isometric Packaging Scanner Hero">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1F18" />
+      <stop offset="55%" stop-color="#163026" />
+      <stop offset="100%" stop-color="#1E3A2F" />
+    </linearGradient>
+    <radialGradient id="auraEmerald" cx="72%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#1E3A2F" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0D1F18" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="auraGold" cx="22%" cy="22%" r="40%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0D1F18" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6E27A" />
+      <stop offset="45%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9A7B22" />
+    </linearGradient>
+    <linearGradient id="cartonFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FAF8F5" />
+      <stop offset="100%" stop-color="#EFE9DE" />
+    </linearGradient>
+    <linearGradient id="cartonSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DDD4C3" />
+      <stop offset="100%" stop-color="#C3B7A1" />
+    </linearGradient>
+    <linearGradient id="roofFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#285040" />
+      <stop offset="100%" stop-color="#163026" />
+    </linearGradient>
+    <linearGradient id="roofSide" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#142B22" />
+      <stop offset="100%" stop-color="#0B1914" />
+    </linearGradient>
+    <linearGradient id="laserGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0" />
+      <stop offset="20%" stop-color="#34D399" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#A7F3D0" stop-opacity="1" />
+      <stop offset="80%" stop-color="#34D399" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="laserGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0" />
+      <stop offset="50%" stop-color="#10B981" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="glassLens" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="65%" stop-color="#A7F3D0" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#1E3A2F" stop-opacity="0.22" />
+    </radialGradient>
+    <clipPath id="frontFaceClip">
+      <polygon points="780,175 930,145 930,365 780,395" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Card Frame -->
+  <rect x="4" y="4" width="1192" height="452" rx="24" fill="url(#bgGrad)" stroke="#D4AF37" stroke-opacity="0.45" stroke-width="2" />
+  <rect x="4" y="4" width="1192" height="452" rx="24" fill="url(#auraEmerald)" />
+  <rect x="4" y="4" width="1192" height="452" rx="24" fill="url(#auraGold)" />
+
+  <!-- Subtle Geometric Grid Dots -->
+  <g fill="#FAF8F5" fill-opacity="0.06">
+    <circle cx="64" cy="56" r="1.5" />
+    <circle cx="112" cy="56" r="1.5" />
+    <circle cx="160" cy="56" r="1.5" />
+    <circle cx="64" cy="104" r="1.5" />
+    <circle cx="64" cy="396" r="1.5" />
+    <circle cx="1136" cy="56" r="1.5" />
+    <circle cx="1136" cy="396" r="1.5" />
+  </g>
+
+  <!-- Left Content Column -->
+  <g transform="translate(64, 62)">
+    <!-- Badge -->
+    <rect x="0" y="0" width="228" height="30" rx="15" fill="#1E3A2F" stroke="#D4AF37" stroke-opacity="0.6" stroke-width="1" />
+    <circle cx="18" cy="15" r="4" fill="#D4AF37">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.6s" repeatCount="indefinite" />
+    </circle>
+    <text x="32" y="19" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.4" fill="#FAF8F5">
+      HALAL E-CODE CHECKER
+    </text>
+
+    <!-- Editorial Brand Title -->
+    <text x="0" y="88" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="700" fill="#FAF8F5" letter-spacing="0.5">
+      Taqwa<tspan fill="url(#goldGrad)">Lens</tspan>
+    </text>
+
+    <!-- Tagline -->
+    <text x="0" y="128" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="500" fill="#D1FAE5">
+      Check any food label, know what is inside.
+    </text>
+
+    <text x="0" y="164" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" fill="#D6D3D1">
+      Multimodal Vision OCR, OpenFoodFacts barcodes, 729-entry E-code database,
+    </text>
+    <text x="0" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14.5" fill="#D6D3D1">
+      4 Sunni Madhhab profiles, English &amp; Roman Urdu guides, and Fiqh Q&amp;A.
+    </text>
+
+    <!-- Live Status Pills -->
+    <g transform="translate(0, 226)">
+      <!-- E500 Halal Pill -->
+      <rect x="0" y="0" width="166" height="46" rx="12" fill="#0B1914" fill-opacity="0.72" stroke="#10B981" stroke-opacity="0.55" stroke-width="1.2" />
+      <circle cx="20" cy="23" r="5" fill="#10B981" />
+      <text x="34" y="20" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#A7F3D0">E500</text>
+      <text x="34" y="36" font-family="-apple-system, sans-serif" font-size="11" fill="#E7E5E4">Halal Mineral</text>
+
+      <!-- E471 Mushbooh Pill -->
+      <rect x="180" y="0" width="180" height="46" rx="12" fill="#0B1914" fill-opacity="0.72" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="1.2" />
+      <circle cx="200" cy="23" r="5" fill="#F59E0B" />
+      <text x="214" y="20" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#FDE68A">E471</text>
+      <text x="214" y="36" font-family="-apple-system, sans-serif" font-size="11" fill="#E7E5E4">Mushbooh Check</text>
+
+      <!-- E441 Haram Pill -->
+      <rect x="374" y="0" width="174" height="46" rx="12" fill="#0B1914" fill-opacity="0.72" stroke="#EF4444" stroke-opacity="0.6" stroke-width="1.2" />
+      <circle cx="394" cy="23" r="5" fill="#EF4444" />
+      <text x="408" y="20" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#FECACA">E441</text>
+      <text x="408" y="36" font-family="-apple-system, sans-serif" font-size="11" fill="#E7E5E4">Porcine Haram</text>
+    </g>
+
+    <!-- Bottom Tech Strip -->
+    <text x="0" y="324" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#A7F3D0" fill-opacity="0.85">
+      taqwa-lens.vercel.app  •  Next.js 16  •  Three.js  •  FastAPI  •  Gemini + Groq
+    </text>
+  </g>
+
+  <!-- Right Side: 3D Isometric Levitating Carton + Brass TaqwaLens -->
+  <!-- Ground Shadow -->
+  <ellipse cx="932" cy="408" rx="130" ry="22" fill="#000000" fill-opacity="0.45">
+    <animate attributeName="rx" values="130;116;130" dur="4.2s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0.45;0.28;0.45" dur="4.2s" repeatCount="indefinite" />
+  </ellipse>
+
+  <!-- Animated 3D Carton Group -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0,0; 0,-10; 0,0" dur="4.2s" repeatCount="indefinite" />
+
+    <!-- Right Shaded Side Face -->
+    <polygon points="930,145 1030,182 1030,388 930,365" fill="url(#cartonSide)" stroke="#B8AA92" stroke-width="1" />
+    <!-- Subtle side lines -->
+    <line x1="948" y1="195" x2="1012" y2="218" stroke="#1E3A2F" stroke-opacity="0.22" stroke-width="2" />
+    <line x1="948" y1="215" x2="1012" y2="238" stroke="#1E3A2F" stroke-opacity="0.18" stroke-width="2" />
+    <line x1="948" y1="235" x2="1002" y2="254" stroke="#1E3A2F" stroke-opacity="0.15" stroke-width="2" />
+
+    <!-- Front Label Face -->
+    <polygon points="780,175 930,145 930,365 780,395" fill="url(#cartonFront)" stroke="#DED5C5" stroke-width="1" />
+
+    <!-- Carton Front Label Content (skewed cleanly to match isometric front face) -->
+    <g clip-path="url(#frontFaceClip)">
+      <!-- Emerald Header Band -->
+      <polygon points="780,175 930,145 930,196 780,226" fill="#1E3A2F" />
+      <polygon points="780,226 930,196 930,201 780,231" fill="url(#goldGrad)" />
+
+      <g transform="translate(792, 206) skewY(-11.3)">
+        <text x="0" y="0" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">
+          TAQWALENS
+        </text>
+        <text x="102" y="0" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#D4AF37">
+          حلال
+        </text>
+      </g>
+
+      <!-- Center Halal Medallion on Carton -->
+      <g transform="translate(855, 250) skewY(-11.3)">
+        <circle cx="0" cy="0" r="24" fill="#1E3A2F" stroke="url(#goldGrad)" stroke-width="3" />
+        <text x="0" y="5" text-anchor="middle" font-family="Georgia, serif" font-size="19" font-weight="700" fill="#FAF8F5">
+          حلال
+        </text>
+      </g>
+
+      <!-- Ingredient Rows on Carton -->
+      <g transform="translate(792, 294) skewY(-11.3)">
+        <text x="0" y="0" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#1C1917">
+          INGREDIENTS PANEL
+        </text>
+        <rect x="0" y="8" width="122" height="5" rx="2.5" fill="#1E3A2F" fill-opacity="0.22" />
+        <rect x="0" y="18" width="108" height="5" rx="2.5" fill="#1E3A2F" fill-opacity="0.18" />
+        <rect x="0" y="28" width="118" height="5" rx="2.5" fill="#D97706" fill-opacity="0.55" />
+        <rect x="0" y="38" width="92" height="5" rx="2.5" fill="#059669" fill-opacity="0.6" />
+        <!-- Verified stamp pill -->
+        <rect x="0" y="50" width="94" height="16" rx="4" fill="#1E3A2F" />
+        <text x="47" y="61" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="7.5" font-weight="700" fill="#D4AF37">
+          VERIFIED AUDIT
+        </text>
+      </g>
+
+      <!-- Animated Laser Scan Sweep Across Carton Face -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0,150; 0,340; 0,150" dur="3.4s" repeatCount="indefinite" />
+        <rect x="775" y="-12" width="160" height="24" fill="url(#laserGlow)" />
+        <polygon points="776,12 934,-18 934,-14 776,16" fill="url(#laserGrad)" />
+      </g>
+    </g>
+
+    <!-- 3D Gable Roof Fold -->
+    <polygon points="780,175 855,96 930,145" fill="url(#roofFront)" stroke="#10251C" stroke-width="1" />
+    <polygon points="855,96 960,118 1030,182 930,145" fill="url(#roofSide)" stroke="#091510" stroke-width="1" />
+    <polygon points="852,84 958,106 960,118 855,96" fill="#1E3A2F" stroke="#D4AF37" stroke-opacity="0.5" stroke-width="1" />
+  </g>
+
+  <!-- Floating 3D Brass Magnifying Lens (Independent Gentle Hover) -->
+  <g transform="translate(948, 255)">
+    <animateTransform attributeName="transform" type="translate" values="948,255; 956,244; 948,255" dur="3.6s" repeatCount="indefinite" />
+
+    <!-- Lens Handle -->
+    <g transform="rotate(38, 42, 42)">
+      <rect x="44" y="34" width="22" height="84" rx="11" fill="#142B22" stroke="#D4AF37" stroke-width="2" />
+      <rect x="48" y="42" width="5" height="68" rx="2.5" fill="#2D5A46" fill-opacity="0.65" />
+    </g>
+
+    <!-- Glass Lens Interior -->
+    <circle cx="0" cy="0" r="64" fill="url(#glassLens)" />
+    <!-- Magnified E-Code Highlight inside lens -->
+    <rect x="-34" y="-13" width="68" height="26" rx="13" fill="#0D1F18" fill-opacity="0.82" stroke="#34D399" stroke-width="1.2" />
+    <text x="0" y="4" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#A7F3D0">
+      E471 ?
+    </text>
+
+    <!-- Specular Glass Crescent -->
+    <path d="M -38 -24 A 46 46 0 0 1 18 -44" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round" />
+
+    <!-- Outer 3D Gold Bevel Ring -->
+    <circle cx="0" cy="0" r="64" fill="none" stroke="url(#goldGrad)" stroke-width="10" />
+    <circle cx="0" cy="0" r="69" fill="none" stroke="#FAF8F5" stroke-opacity="0.35" stroke-width="1.2" />
+    <circle cx="0" cy="0" r="59" fill="none" stroke="#7A5F12" stroke-opacity="0.6" stroke-width="1.5" />
+  </g>
+</svg>
