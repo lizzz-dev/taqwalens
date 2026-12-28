@@ -15,7 +15,7 @@
 
 Built for the **Pak Angels Generative AI Cohort final hackathon (Cohort 11)**.
 
-🌐 **Live Demo:** [https://taqwalens.vercel.app](https://taqwalens.vercel.app)
+🌐 **Live Demo:** [https://taqwa-lens.vercel.app](https://taqwa-lens.vercel.app)
 
 [Overview](#overview) • [Key Features](#key-features) • [Architecture](#architecture) • [Repository Structure](#repository-structure) • [API Reference](#api-reference) • [Quick Start](#quick-start) • [Tests](#automated-test-suite)
 
