@@ -437,24 +437,6 @@ export default function Home() {
       />
 
       <main className="relative z-10 flex-1 w-full space-y-4 sm:space-y-6">
-        {/* Error Notification Toast */}
-        {errorMessage && (
-          <div className="max-w-7xl mx-auto px-6 pt-4">
-            <div className="p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-xs flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
-              <div className="flex items-center gap-3">
-                <AlertCircle className="w-5 h-5 text-[#B91C1C] shrink-0" />
-                <span className="font-medium text-sm leading-normal">{errorMessage}</span>
-              </div>
-              <button
-                onClick={() => setErrorMessage(null)}
-                className="text-[#B91C1C] hover:text-[#7F1D1D] p-1 rounded-full hover:bg-white/50 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* ------------------------------------------------------------- */}
         {/* BALANCED SIDE-BY-SIDE INTERACTIVE PRODUCT STUDIO              */}
         {/* ------------------------------------------------------------- */}
@@ -481,7 +463,7 @@ export default function Home() {
             </div>
 
             {/* Primary Interactive Terminal: Package & Barcode Scanner */}
-            <div className="w-full">
+            <div className="w-full space-y-3">
               <Scanner
                 onScan={(file) => {
                   setSelectedPresetId(null);
@@ -499,6 +481,36 @@ export default function Home() {
                   setSelectedPresetId(null);
                 }}
               />
+
+              {/* Inline Dismissible Error Banner directly beneath Scanner */}
+              <AnimatePresence>
+                {errorMessage && (
+                  <motion.div
+                    key="scanner-error-banner"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    role="alert"
+                    className="p-3.5 sm:p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] flex items-start justify-between gap-3 shadow-xs"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <AlertCircle className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />
+                      <span className="font-medium text-xs sm:text-sm leading-relaxed">
+                        {errorMessage}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setErrorMessage(null)}
+                      aria-label="Dismiss error"
+                      className="text-[#B91C1C] hover:text-[#7F1D1D] p-1 rounded-full hover:bg-white/60 transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
