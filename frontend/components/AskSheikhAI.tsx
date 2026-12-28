@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, Sparkles, BookOpen, Scale, Loader2, CheckCircle2, X } from "lucide-react";
+import { Send, Bot, Sparkles, BookOpen, Scale, Loader2, X } from "lucide-react";
 import { soundManager } from "../lib/soundEffects";
 import { MadhhabProfile } from "../lib/types";
 import { getApiBaseUrl } from "../lib/api";
@@ -10,8 +10,6 @@ interface Message {
   id: string;
   sender: "user" | "scholar";
   text: string;
-  modelUsed?: string;
-  citations?: string[];
   timestamp: string;
 }
 
@@ -86,10 +84,19 @@ function buildSuggestedPrompts(
   return prompts.slice(0, 4);
 }
 
-/** Safely renders inline **bold** and *italic* markdown tokens without leaving raw asterisks. */
+/** Renders inline ***bold italic***, **bold**, and *italic* cleanly with zero stray asterisks. */
 function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  const tokenRegex = /(\*\*\*[^*\n]+?\*\*\*|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)/g;
+  const parts = text.split(tokenRegex);
+
   return parts.map((part, idx) => {
+    if (part.startsWith("***") && part.endsWith("***") && part.length > 6) {
+      return (
+        <strong key={idx} className="font-bold italic">
+          {part.slice(3, -3)}
+        </strong>
+      );
+    }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
         <strong key={idx} className="font-bold">
@@ -104,8 +111,46 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
         </em>
       );
     }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
+    // Strip any unmatched stray asterisks (e.g. "MUIS*" or "Agar-Agar*")
+    return <React.Fragment key={idx}>{part.replace(/\*/g, "")}</React.Fragment>;
   });
+}
+
+function renderFormattedLine(line: string, idx: number): React.ReactNode {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    return <div key={idx} className="h-1.5" />;
+  }
+
+  // Render markdown headings (### / ## / #) as clean bold subheadings
+  const headingMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
+  if (headingMatch) {
+    const headingText = headingMatch[1].replace(/\*\*/g, "").replace(/\*/g, "").trim();
+    return (
+      <h5 key={idx} className="font-serif font-bold text-sm text-[#1E3A2F] pt-1">
+        {headingText}
+      </h5>
+    );
+  }
+
+  // Render bullet lines (*, -, •) cleanly without raw asterisks
+  const bulletMatch = trimmed.match(/^(?:[*•-])\s+(.+)$/);
+  if (bulletMatch) {
+    return (
+      <div key={idx} className="flex items-start gap-2 leading-relaxed">
+        <span className="text-[#1E3A2F] font-bold shrink-0" aria-hidden="true">
+          •
+        </span>
+        <span className="min-w-0">{renderInlineMarkdown(bulletMatch[1])}</span>
+      </div>
+    );
+  }
+
+  return (
+    <p key={idx} className="leading-relaxed">
+      {renderInlineMarkdown(trimmed)}
+    </p>
+  );
 }
 
 export function AskSheikhAI({
@@ -126,8 +171,6 @@ export function AskSheikhAI({
       text: isGeneral
         ? `Ask any question about E-codes (like E471, E120, or E441 Gelatin), ${madhhabLabel} rulings, or Halal ingredient alternatives.`
         : `Ask any question about **${productName}** (${verdict}), its additives, or ${madhhabLabel} rulings.`,
-      modelUsed: "Quick Fiqh Q&A",
-      citations: ["JAKIM MS 1500 notes"],
       timestamp: "Just now",
     },
   ]);
@@ -182,8 +225,6 @@ export function AskSheikhAI({
         id: `scholar-${Date.now()}`,
         sender: "scholar",
         text: data.answer || "No response received.",
-        modelUsed: data.model_used,
-        citations: data.scholar_citations,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
 
@@ -195,8 +236,6 @@ export function AskSheikhAI({
         text: isGeneral
           ? `Unable to reach the Q&A server right now. For doubtful E-codes like E471, E120, or uncertified gelatin (E441), check the manufacturer source or avoid doubtful items (*Wara'*).`
           : `Unable to reach the Q&A server right now. For **${productName}**, check the ingredient notes above and avoid doubtful items (*Wara'*) until the source is confirmed.`,
-        modelUsed: "Offline Notes",
-        citations: ["MS 1500 reference notes"],
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -228,10 +267,8 @@ export function AskSheikhAI({
                 Quick Fiqh Q&amp;A
               </span>
             </div>
-            <p className="text-xs text-[#FAF8F5]/80 truncate">
-              {isGeneral
-                ? "Ask about E-codes, Gelatin, Madhhabs, or Halal alternatives."
-                : `Ask about ${productName} ingredients or rulings.`}
+            <p className="text-xs text-[#FAF8F5]/80">
+              Ask about E-codes, Gelatin, or Madhhabs.
             </p>
           </div>
         </div>
@@ -303,32 +340,9 @@ export function AskSheikhAI({
                     : "bg-white border border-[#EAE6DF] text-[#1C1917] rounded-bl-xs"
                 }`}
               >
-                <div className="whitespace-pre-line space-y-1">
-                  {m.text.split("\n").map((line, idx) =>
-                    line.trim() ? (
-                      <p key={idx} className="leading-relaxed">
-                        {renderInlineMarkdown(line)}
-                      </p>
-                    ) : (
-                      <div key={idx} className="h-1.5" />
-                    )
-                  )}
+                <div className="space-y-1.5">
+                  {m.text.split("\n").map((line, idx) => renderFormattedLine(line, idx))}
                 </div>
-
-                {/* Citations & Metadata footer for scholar */}
-                {!isUser && (m.modelUsed || (m.citations && m.citations.length > 0)) && (
-                  <div className="mt-2.5 pt-2 border-t border-[#EAE6DF]/60 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#78716C]">
-                    <span className="font-mono text-[9px] text-[#1E3A2F] font-semibold">
-                      {m.modelUsed || "Verified Fiqh Engine"}
-                    </span>
-                    {m.citations && (
-                      <div className="flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 text-[#059669]" />
-                        <span>{m.citations[0]}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           );
