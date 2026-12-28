@@ -1,9 +1,10 @@
 """
-TaqwaLens Vision Service — Anti-Hallucination & Truthful Optical Pipeline
+TaqwaLens Vision Service — Low-Latency Anti-Hallucination Optical Pipeline
 Strict separation of concerns:
 1. Validates that image is a genuine food packaging label (rejects people, rooms, objects, blur).
 2. Performs faithful OCR extraction without hallucinating ingredients or guessing religious verdicts.
-3. Automatically falls back from Groq Qwen Vision to Gemini Vision.
+3. Calls fast Gemini Vision ("gemini-3.5-flash-lite", 10s timeout) first, falling back to
+   "gemini-3.8-flash" (10s timeout) and Groq "qwen/qwen3.8-27b" (10s timeout).
 """
 
 import base64
@@ -24,8 +25,12 @@ load_dotenv()
 
 logger = logging.getLogger("taqwalens.vision")
 
+GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODEL = "gemini-3.8-flash"
+GEMINI_CANDIDATE_MODELS = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]
 GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
-GEMINI_CANDIDATE_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"]
+VISION_TIMEOUT_SECONDS = 10.0
+
 DEFAULT_INVALID_LABEL_MSG = (
     "No ingredient list detected. Please upload a clear photo of the ingredient panel instead of the front of the package."
 )
@@ -65,7 +70,7 @@ def _sanitize_error(err: Any) -> str:
     return re.sub(r"([?&]key=)[^&\s]+", r"\1REDACTED", str(err))
 
 
-def preprocess_image(image_bytes: bytes, max_dim: int = 1024, quality: int = 85) -> Tuple[bytes, int, int]:
+def preprocess_image(image_bytes: bytes, max_dim: int = 1024, quality: int = 80) -> Tuple[bytes, int, int]:
     """
     Auto-resizes and optimizes packaging images to max dimensions (1024x1024)
     preserving aspect ratio. Converts non-RGB images to standard RGB.
@@ -73,7 +78,6 @@ def preprocess_image(image_bytes: bytes, max_dim: int = 1024, quality: int = 85)
     """
     image = Image.open(io.BytesIO(image_bytes))
 
-    # Convert modes like RGBA, CMYK, P to standard RGB
     if image.mode in ("RGBA", "LA", "P"):
         rgb_image = Image.new("RGB", image.size, (255, 255, 255))
         if image.mode == "P":
@@ -185,70 +189,14 @@ def _normalize_vision_payload(data: Any) -> Dict[str, Any]:
     }
 
 
-async def call_groq_vision(image_bytes: bytes) -> dict:
-    """Invoke Groq Vision (qwen/qwen3.8-27b) with base64 image."""
-    from groq import AsyncGroq
-
-    api_key = os.getenv("GROQ_API_KEY", "").strip()
-    if not api_key or "your_groq_api_key_here" in api_key:
-        raise ValueError("GROQ_API_KEY is not configured.")
-
-    client = AsyncGroq(api_key=api_key, timeout=25.0)
-    base64_encoded = base64.b64encode(image_bytes).decode("utf-8")
-    data_url = f"data:image/jpeg;base64,{base64_encoded}"
-
-    response = await client.chat.completions.create(
-        model=GROQ_VISION_MODEL,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": VISION_SYSTEM_PROMPT},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            }
-        ],
-        temperature=0.1,
-        max_tokens=1024,
-        response_format={"type": "json_object"},
-    )
-    content = response.choices[0].message.content if response.choices else None
-    return _normalize_vision_payload(_clean_json_output(content))
-
-
-async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
-    """Fallback: Invoke Gemini Vision using google-genai SDK or REST."""
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or "your_gemini_api_key_here" in api_key:
-        raise ValueError("GEMINI_API_KEY is not configured.")
-
-    last_sdk_err: Optional[str] = None
-
-    for model_name in GEMINI_CANDIDATE_MODELS:
-        try:
-            from google import genai
-            from google.genai import types
-
-            client = genai.Client(api_key=api_key)
-            response = await client.aio.models.generate_content(
-                model=model_name,
-                contents=[
-                    types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"),
-                    VISION_SYSTEM_PROMPT,
-                ],
-                config=types.GenerateContentConfig(
-                    temperature=0.1,
-                    response_mime_type="application/json",
-                ),
-            )
-            cleaned = _normalize_vision_payload(_clean_json_output(getattr(response, "text", None)))
-            return cleaned, model_name
-        except Exception as e:
-            last_sdk_err = _sanitize_error(e)
-            logger.warning(f"Gemini SDK call failed for {model_name}: {last_sdk_err}")
-
-    # REST fallback across active candidate models with explicit error/timeout handling
-    b64_img = base64.b64encode(image_bytes).decode("utf-8")
+async def _call_gemini_rest(
+    http_client: httpx.AsyncClient,
+    model_name: str,
+    b64_img: str,
+    api_key: str,
+) -> dict:
+    """Invoke a single Gemini Vision REST request under the client's strict 10s timeout."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
     payload = {
         "contents": [
             {
@@ -258,86 +206,142 @@ async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+        "generationConfig": {
+            "temperature": 0.1,
+            "maxOutputTokens": 1024,
+            "responseMimeType": "application/json",
+        },
     }
 
-    last_rest_err: Optional[str] = None
-    async with httpx.AsyncClient(timeout=25.0) as http_client:
+    res = await http_client.post(url, json=payload)
+    if res.status_code != 200:
+        body_snippet = res.text[:300].replace("\n", " ")
+        raise RuntimeError(f"HTTP {res.status_code} for {model_name}: {body_snippet}")
+
+    data = res.json()
+    candidates = data.get("candidates") or []
+    if not candidates:
+        prompt_feedback = data.get("promptFeedback")
+        raise RuntimeError(f"Empty candidates for {model_name} (feedback: {prompt_feedback})")
+
+    parts = (candidates[0].get("content") or {}).get("parts") or []
+    raw_text = next((p.get("text") for p in parts if isinstance(p, dict) and p.get("text")), None)
+    if not raw_text:
+        finish_reason = candidates[0].get("finishReason")
+        raise RuntimeError(f"No text parts for {model_name} (finishReason: {finish_reason})")
+
+    return _normalize_vision_payload(_clean_json_output(raw_text))
+
+
+async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
+    """Try fast Gemini Vision models directly via REST with a strict 10s timeout per call."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or "your_gemini_api_key_here" in api_key:
+        raise ValueError("GEMINI_API_KEY is not configured.")
+
+    b64_img = base64.b64encode(image_bytes).decode("utf-8")
+    errors: List[str] = []
+
+    async with httpx.AsyncClient(timeout=VISION_TIMEOUT_SECONDS) as http_client:
         for model_name in GEMINI_CANDIDATE_MODELS:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
             try:
-                res = await http_client.post(url, json=payload)
-                if res.status_code != 200:
-                    body_snippet = res.text[:300].replace("\n", " ")
-                    last_rest_err = f"HTTP {res.status_code} for {model_name}: {body_snippet}"
-                    logger.warning(f"Gemini REST call failed: {last_rest_err}")
-                    continue
-
-                data = res.json()
-                candidates = data.get("candidates") or []
-                if not candidates:
-                    prompt_feedback = data.get("promptFeedback")
-                    last_rest_err = f"Empty candidates for {model_name} (feedback: {prompt_feedback})"
-                    logger.warning(f"Gemini REST returned no candidates: {last_rest_err}")
-                    continue
-
-                parts = (candidates[0].get("content") or {}).get("parts") or []
-                raw_text = next((p.get("text") for p in parts if isinstance(p, dict) and p.get("text")), None)
-                if not raw_text:
-                    finish_reason = candidates[0].get("finishReason")
-                    last_rest_err = f"No text parts for {model_name} (finishReason: {finish_reason})"
-                    logger.warning(f"Gemini REST response had no text: {last_rest_err}")
-                    continue
-
-                cleaned = _normalize_vision_payload(_clean_json_output(raw_text))
-                return cleaned, f"{model_name}-rest"
+                logger.info(f"Calling Gemini Vision model: {model_name} (timeout={VISION_TIMEOUT_SECONDS}s)...")
+                cleaned = await _call_gemini_rest(http_client, model_name, b64_img, api_key)
+                return cleaned, model_name
             except httpx.TimeoutException as timeout_err:
-                last_rest_err = f"Timeout after 25s for {model_name}: {_sanitize_error(timeout_err)}"
-                logger.warning(f"Gemini REST timeout: {last_rest_err}")
-            except Exception as rest_err:
-                last_rest_err = _sanitize_error(rest_err)
-                logger.warning(f"Gemini REST error for {model_name}: {last_rest_err}")
+                msg = f"{model_name} timed out after {VISION_TIMEOUT_SECONDS}s ({_sanitize_error(timeout_err)})"
+                errors.append(msg)
+                logger.warning(f"Gemini Vision timeout: {msg}")
+            except Exception as err:
+                msg = f"{model_name}: {_sanitize_error(err)}"
+                errors.append(msg)
+                logger.warning(f"Gemini Vision failed: {msg}")
 
-    logger.error(
-        f"All Gemini vision attempts failed. SDK error: {last_sdk_err} | REST error: {last_rest_err}"
-    )
-    raise RuntimeError(
-        f"All Gemini vision candidate models failed (SDK: {last_sdk_err}; REST: {last_rest_err})"
-    )
+    raise RuntimeError(" | ".join(errors))
+
+
+async def call_groq_vision(image_bytes: bytes) -> dict:
+    """Fallback: Invoke Groq Qwen3.8 27B Vision with a strict 10s timeout and no retry loops."""
+    from groq import AsyncGroq
+
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key or "your_groq_api_key_here" in api_key:
+        raise ValueError("GROQ_API_KEY is not configured.")
+
+    client = AsyncGroq(api_key=api_key, timeout=VISION_TIMEOUT_SECONDS, max_retries=0)
+    base64_encoded = base64.b64encode(image_bytes).decode("utf-8")
+    data_url = f"data:image/jpeg;base64,{base64_encoded}"
+
+    request_kwargs: Dict[str, Any] = {
+        "model": GROQ_VISION_MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": VISION_SYSTEM_PROMPT},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            }
+        ],
+        "temperature": 0.1,
+        "max_tokens": 1024,
+        "response_format": {"type": "json_object"},
+    }
+
+    try:
+        response = await client.chat.completions.create(
+            **request_kwargs,
+            extra_body={"reasoning_effort": "none"},
+        )
+    except Exception as first_err:
+        err_str = str(first_err).lower()
+        if "reasoning_effort" in err_str or "extra_body" in err_str or "400" in err_str:
+            logger.info("Groq rejected reasoning_effort parameter; retrying standard JSON completion...")
+            response = await client.chat.completions.create(**request_kwargs)
+        else:
+            raise
+
+    content = response.choices[0].message.content if response.choices else None
+    return _normalize_vision_payload(_clean_json_output(content))
 
 
 async def extract_packaging_data(raw_image_bytes: bytes) -> Tuple[dict, dict]:
     """
-    Main vision pipeline:
+    Main low-latency vision pipeline:
     1. Preprocesses & compresses image to max 1024x1024.
-    2. Runs Groq Vision (qwen/qwen3.8-27b).
-    3. Seamlessly falls back to Gemini Vision on rate limits, timeouts, or errors.
+    2. Runs fast Gemini Vision primary ("gemini-3.5-flash-lite", 10s timeout) ->
+       "gemini-3.8-flash" (10s timeout).
+    3. Falls back to Groq "qwen/qwen3.8-27b" (10s timeout) if Gemini is unavailable.
     Returns: (parsed_data, telemetry_metadata)
     """
     start_time = time.time()
     compressed_bytes, width, height = preprocess_image(raw_image_bytes)
 
-    model_used = GROQ_VISION_MODEL
+    model_used = GEMINI_PRIMARY_MODEL
     fallback_triggered = False
     result_data: Optional[Dict[str, Any]] = None
+    gemini_err_msg: Optional[str] = None
 
-    # Attempt Primary Engine: Groq Vision
+    # Attempt Primary Engine: Fast Gemini Vision
     try:
-        logger.info(f"Calling primary vision engine: {GROQ_VISION_MODEL}...")
-        result_data = await call_groq_vision(compressed_bytes)
-    except Exception as groq_err:
-        groq_msg = _sanitize_error(groq_err)
-        logger.warning(f"Groq Vision failed ({groq_msg}). Falling back to Gemini Vision...")
+        result_data, model_used = await call_gemini_vision(compressed_bytes)
+        fallback_triggered = model_used != GEMINI_PRIMARY_MODEL
+    except Exception as gemini_err:
+        gemini_err_msg = _sanitize_error(gemini_err)
+        logger.warning(
+            f"Gemini Vision unavailable ({gemini_err_msg}). Falling back to Groq {GROQ_VISION_MODEL}..."
+        )
         fallback_triggered = True
+        model_used = GROQ_VISION_MODEL
         try:
-            result_data, model_used = await call_gemini_vision(compressed_bytes)
-        except Exception as gemini_err:
-            gemini_msg = _sanitize_error(gemini_err)
+            result_data = await call_groq_vision(compressed_bytes)
+        except Exception as groq_err:
+            groq_err_msg = _sanitize_error(groq_err)
             logger.error(
-                f"Both Groq Vision and Gemini fallback failed. Groq error: {groq_msg} | Gemini error: {gemini_msg}"
+                f"Both Gemini Vision and Groq fallback failed. Gemini errors: {gemini_err_msg} | Groq error: {groq_err_msg}"
             )
             raise RuntimeError(
-                f"Both Groq Vision and Gemini fallback failed. (Groq: {groq_msg}; Gemini: {gemini_msg})"
+                f"Both Gemini Vision and Groq fallback failed. (Gemini: {gemini_err_msg}; Groq: {groq_err_msg})"
             )
 
     normalized_data = _normalize_vision_payload(result_data)

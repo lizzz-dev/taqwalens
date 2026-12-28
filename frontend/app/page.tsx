@@ -214,26 +214,45 @@ export default function Home() {
     setIsLoading(true);
     setIsOfflineDemo(false);
     setErrorMessage(null);
-    setStatusText("Preparing image for optical analysis...");
+    setStatusText("Preparing image...");
+
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 20000);
+
+    const t1 = setTimeout(() => {
+      setStatusText("Reading label...");
+    }, 500);
+
+    const t2 = setTimeout(() => {
+      setStatusText("Checking ingredients...");
+    }, 1200);
 
     try {
-      setTimeout(() => {
-        setStatusText("Reading packaging ingredient declaration...");
-      }, 500);
-
-      setTimeout(() => {
-        setStatusText("Cross-matching additives against certified Fiqh database...");
-      }, 1200);
-
-      const result = await auditProductImage(file, "package.jpg", selectedMadhhab);
+      const result = await auditProductImage(
+        file,
+        "package.jpg",
+        selectedMadhhab,
+        controller.signal
+      );
       setAuditResult(result);
       persistAuditToHistory(result, "image");
       playVerdictTone(result.overall_verdict);
       scrollToFindings();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "An unexpected audit error occurred.";
-      setErrorMessage(msg);
+      if (timedOut || (err instanceof DOMException && err.name === "AbortError")) {
+        setErrorMessage("Scan took too long. Please try again or use a sample preset.");
+      } else {
+        const msg = err instanceof Error ? err.message : "An unexpected audit error occurred.";
+        setErrorMessage(msg);
+      }
     } finally {
+      clearTimeout(timeoutId);
+      clearTimeout(t1);
+      clearTimeout(t2);
       setIsLoading(false);
     }
   };
