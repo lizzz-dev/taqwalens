@@ -5,12 +5,15 @@ regarding audited products, additives, madhhab discrepancies, and halal alternat
 """
 
 import os
+import re
 import json
 import logging
 import httpx
 from typing import List, Dict, Any, Optional
 
 logger = logging.getLogger("taqwalens.fiqh_chat")
+
+GEMINI_CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 FIQH_SYSTEM_PROMPT = """You are "Sheikh AI", an expert Islamic Food Jurisprudence (Fiqh al-At'imah) scholar and senior food scientist for TaqwaLens.
 Your role is to answer questions about food additives, ingredient halal status, cross-madhhab juristic nuances (Hanafi, Shafi'i, Maliki, Hanbali), the doctrine of Istihalah (chemical transformation), and recommend verified Halal alternative products.
@@ -34,8 +37,7 @@ async def answer_fiqh_question(
     Answers a juristic or food science query about an audited product.
     Tries Groq / Gemini if configured, with a deterministic fallback knowledge engine.
     """
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
 
     # Context string summary
     additive_summary = ", ".join([
@@ -54,73 +56,74 @@ User Question: {question}
 Provide a concise, scholarly, and practical answer following your guidelines.
 """
 
-    # 1. Attempt Groq API if available
-    if groq_key and "your_groq_api_key_here" not in groq_key:
-        try:
-            async with httpx.AsyncClient(timeout=12.0) as client:
-                res = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {groq_key}",
-                        "Content-Type": "application/json"
-                    },
-                    json={
-                        "model": "llama-3.3-70b-versatile",
-                        "messages": [
-                            {"role": "system", "content": FIQH_SYSTEM_PROMPT},
-                            {"role": "user", "content": context_prompt}
-                        ],
-                        "temperature": 0.2,
-                        "max_tokens": 600
-                    }
-                )
-                if res.status_code == 200:
-                    data = res.json()
-                    answer_text = data["choices"][0]["message"]["content"]
-                    return {
-                        "answer": answer_text,
-                        "model_used": "Groq Llama 3.3 70B Fiqh Scholar",
-                        "scholar_citations": ["JAKIM Halal Standard", "Al-Mawsūʿah al-Fiqhiyyah al-Kuwaytiyyah"]
-                    }
-        except Exception as err:
-            logger.warning(f"Groq Fiqh Chat failed: {err}")
-
-    # 2. Attempt Gemini REST if available
+    # 1. Try fast active Gemini models ("gemini-3.5-flash-lite" primary, "gemini-3.8-flash" fallback)
     if gemini_key and "your_gemini_api_key_here" not in gemini_key:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}"
-            payload = {
-                "contents": [
-                    {
-                        "role": "user",
-                        "parts": [
-                            {"text": f"{FIQH_SYSTEM_PROMPT}\n\n{context_prompt}"}
-                        ]
-                    }
-                ],
-                "generationConfig": {
-                    "temperature": 0.2,
-                    "maxOutputTokens": 600
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": f"{FIQH_SYSTEM_PROMPT}\n\n{context_prompt}"}
+                    ]
                 }
+            ],
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": 600
             }
-            async with httpx.AsyncClient(timeout=12.0) as client:
-                res = await client.post(url, json=payload)
-                if res.status_code == 200:
-                    data = res.json()
-                    candidates = data.get("candidates", [])
-                    if candidates:
-                        answer_text = candidates[0]["content"]["parts"][0]["text"]
-                        return {
-                            "answer": answer_text,
-                            "model_used": "Gemini 2.5 Flash Juristic Engine",
-                            "scholar_citations": ["Codex Alimentarius", "OIC/SMIIC 1 Halal Guidelines"]
-                        }
-        except Exception as err:
-            logger.warning(f"Gemini Fiqh Chat failed: {err}")
+        }
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            for model_name in GEMINI_CHAT_MODELS:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
+                    res = await client.post(url, json=payload)
+                    if res.status_code == 200:
+                        data = res.json()
+                        candidates = data.get("candidates", [])
+                        if candidates:
+                            parts = candidates[0].get("content", {}).get("parts", [])
+                            answer_text = next(
+                                (p.get("text") for p in parts if isinstance(p, dict) and p.get("text")),
+                                None,
+                            )
+                            if answer_text:
+                                return {
+                                    "answer": answer_text,
+                                    "model_used": f"{model_name} Juristic Engine",
+                                    "scholar_citations": ["Codex Alimentarius", "OIC/SMIIC 1 Halal Guidelines"]
+                                }
+                    else:
+                        logger.warning(f"Gemini Fiqh Chat failed for {model_name}: HTTP {res.status_code}")
+                except Exception as err:
+                    safe_err = re.sub(r"([?&]key=)[^&\s]+", r"\1REDACTED", str(err))
+                    logger.warning(f"Gemini Fiqh Chat failed for {model_name}: {safe_err}")
 
-    # 3. Deterministic Scholar Rule-Grounded Fallback Engine (Guaranteed zero hallucination & offline ready)
-    q_lower = question.lower()
-    product_lower = product_name.lower()
+    # 2. Deterministic Scholar Rule-Grounded Fallback Engine (Guaranteed zero hallucination & offline ready)
+    q_lower = question.lower().strip()
+
+    is_greeting = bool(re.search(r"\b(hi|hello|hey|salam|salaam|assalam|assalamu)\b", q_lower))
+    has_specific_topic = any(
+        k in q_lower
+        for k in (
+            "e471", "emulsifier", "mono", "gelatin", "e441", "gummy", "haribo",
+            "carmine", "e120", "cochineal", "hanafi", "madhhab", "school",
+            "alternative", "substitute", "brand", "replace",
+        )
+    )
+
+    if is_greeting and not has_specific_topic:
+        return {
+            "answer": (
+                "**Wa ʿalaykum as-salām! Welcome to TaqwaLens Fiqh Q&A.**\n\n"
+                "I can help explain E-codes, ingredient sources, and differences across Islamic schools of thought.\n\n"
+                "**Here are 3 questions you can ask:**\n"
+                "1. Is **E471** Halal or Mushbooh, and what should I check on the label?\n"
+                "2. What is the **Hanafi** ruling on **Carmine (E120)**?\n"
+                "3. Is all **Gelatin (E441)** Haram, or are there Halal alternatives?"
+            ),
+            "model_used": "TaqwaLens Deterministic Fiqh Knowledge Base",
+            "scholar_citations": ["JAKIM MS 1500", "40 Hadith of Imam An-Nawawi"]
+        }
 
     if "e471" in q_lower or "emulsifier" in q_lower or "mono" in q_lower:
         return {

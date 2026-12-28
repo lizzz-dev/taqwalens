@@ -46,6 +46,7 @@ export default function Home() {
   const [isCertificateOpen, setIsCertificateOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [scannerPreviewUrl, setScannerPreviewUrl] = useState<string | null>(null);
   const [isOfflineDemo, setIsOfflineDemo] = useState<boolean>(false);
@@ -78,6 +79,18 @@ export default function Home() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  // Allow Escape key to close the Fiqh AI drawer
+  useEffect(() => {
+    if (!isAssistantOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsAssistantOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isAssistantOpen]);
+
   const handleOpenCertificateInNewTab = (audit?: AuditResponse | null) => {
     const targetAudit = audit || auditResult;
     if (!targetAudit) return;
@@ -100,6 +113,7 @@ export default function Home() {
     setIsCertificateOpen(false);
     setIsSearchOpen(false);
     setIsCompareOpen(false);
+    setIsAssistantOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -450,6 +464,7 @@ export default function Home() {
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenCompare={() => setIsCompareOpen(true)}
+        onOpenAssistant={() => setIsAssistantOpen(true)}
         selectedMadhhab={selectedMadhhab}
         onChangeMadhhab={(m) => setSelectedMadhhab(m)}
         onResetToStart={handleResetToStart}
@@ -690,6 +705,55 @@ export default function Home() {
         onClose={() => setIsCompareOpen(false)}
         currentAuditResult={auditResult}
       />
+
+      {/* Slide-Over / Bottom-Sheet Fiqh AI Assistant Drawer */}
+      <AnimatePresence>
+        {isAssistantOpen && (
+          <div className="fixed inset-0 z-50 overflow-hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setIsAssistantOpen(false)}
+              className="absolute inset-0 bg-black/40 backdrop-blur-xs"
+            />
+
+            <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto flex h-[86vh] sm:h-full w-full sm:max-w-lg pointer-events-none">
+              <motion.div
+                initial={{ y: 36, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 36, opacity: 0 }}
+                transition={{ type: "spring", damping: 28, stiffness: 300 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Ask Fiqh AI Assistant"
+                className="pointer-events-auto w-full h-full flex flex-col rounded-t-3xl sm:rounded-none sm:rounded-l-3xl bg-white border-t sm:border-t-0 sm:border-l border-[#EAE6DF] shadow-2xl overflow-hidden"
+              >
+                <div className="sm:hidden flex justify-center py-2 bg-[#1E3A2F]">
+                  <span className="w-10 h-1 rounded-full bg-white/30" />
+                </div>
+                <AskSheikhAI
+                  key={`${auditResult?.product_name || "General Inquiry"}-${auditResult?.overall_verdict || "HALAL"}-${selectedMadhhab}`}
+                  productName={auditResult?.product_name || "General Inquiry"}
+                  verdict={auditResult?.overall_verdict || "HALAL"}
+                  additives={
+                    auditResult
+                      ? auditResult.flagged_items.map((item) => ({
+                          code: item.additive_detail?.code || item.name,
+                          name: item.name,
+                          halal_status: item.status,
+                        }))
+                      : []
+                  }
+                  madhhab={selectedMadhhab}
+                  onClose={() => setIsAssistantOpen(false)}
+                />
+              </motion.div>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   Volume2,
   VolumeX,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { MadhhabProfile } from "../lib/types";
 import { Logo3D } from "./3d/Logo3D";
@@ -21,6 +22,7 @@ interface NavbarProps {
   onOpenHistory?: () => void;
   onOpenSearch?: () => void;
   onOpenCompare?: () => void;
+  onOpenAssistant?: () => void;
   selectedMadhhab?: MadhhabProfile;
   onChangeMadhhab?: (m: MadhhabProfile) => void;
   onResetToStart?: () => void;
@@ -30,6 +32,7 @@ export function Navbar({
   onOpenHistory,
   onOpenSearch,
   onOpenCompare,
+  onOpenAssistant,
   selectedMadhhab = "standard",
   onChangeMadhhab,
   onResetToStart,
@@ -72,7 +75,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/70 bg-[#FAF8F5]/90 backdrop-blur-md transition-all">
-      <div className="flex items-center justify-between h-16 px-6 max-w-7xl mx-auto w-full">
+      <div className="flex items-center justify-between h-16 px-4 sm:px-6 max-w-7xl mx-auto w-full gap-2">
         {/* Brand Logo & Editorial Title (Click to return to start) */}
         <button
           type="button"
@@ -96,8 +99,24 @@ export function Navbar({
         </button>
 
         {/* Right-Side Cluster: Single Horizontal Row */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 flex-nowrap">
-          {/* 1. Instant E-Code Search Button */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
+          {/* 1. Ask Fiqh AI Drawer Trigger */}
+          {onOpenAssistant && (
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playClick();
+                onOpenAssistant();
+              }}
+              className="h-9 px-2.5 sm:px-3.5 rounded-full bg-[#1E3A2F] border border-[#D4AF37]/40 text-white hover:bg-[#2D5A46] shadow-xs text-[11px] sm:text-xs font-semibold transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0"
+              title="Open Fiqh AI assistant to ask about E-codes, Gelatin, or Madhhabs"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+              <span className="whitespace-nowrap">Ask Fiqh AI</span>
+            </button>
+          )}
+
+          {/* 2. Instant E-Code Search Button */}
           {onOpenSearch && (
             <button
               onClick={() => {

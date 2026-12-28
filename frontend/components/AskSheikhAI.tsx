@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, Sparkles, BookOpen, Scale, ArrowRight, CornerDownLeft, Loader2, CheckCircle2 } from "lucide-react";
+import { Send, Bot, Sparkles, BookOpen, Scale, Loader2, CheckCircle2, X } from "lucide-react";
 import { soundManager } from "../lib/soundEffects";
 import { MadhhabProfile } from "../lib/types";
 import { getApiBaseUrl } from "../lib/api";
@@ -20,6 +20,7 @@ interface AskSheikhAIProps {
   verdict: string;
   additives?: Array<{ code?: string; name?: string; halal_status?: string }>;
   madhhab?: MadhhabProfile;
+  onClose?: () => void;
 }
 
 function formatMadhhabLabel(madhhab: MadhhabProfile): string {
@@ -54,6 +55,14 @@ function buildSuggestedPrompts(
   }
 
   if (uniqueAdditives.length === 0) {
+    if (productName === "General Inquiry") {
+      return [
+        "Is E471 Halal or Mushbooh?",
+        "What is the Hanafi ruling on Carmine E120?",
+        "Is all Gelatin E441 Haram?",
+        "What are Halal alternatives to animal rennet?",
+      ];
+    }
     return [
       `Why is ${productName} considered permissible?`,
       `What is the ${madhhabLabel} ruling on ${productName}?`,
@@ -104,15 +113,19 @@ export function AskSheikhAI({
   verdict,
   additives = [],
   madhhab = "standard",
+  onClose,
 }: AskSheikhAIProps) {
   const madhhabLabel = formatMadhhabLabel(madhhab);
+  const isGeneral = productName === "General Inquiry";
   const suggestedPrompts = buildSuggestedPrompts(productName, additives, madhhab);
 
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "initial-msg",
       sender: "scholar",
-      text: `Ask any question about **${productName}** (${verdict}), its additives, or ${madhhabLabel} rulings.`,
+      text: isGeneral
+        ? `Ask any question about E-codes (like E471, E120, or E441 Gelatin), ${madhhabLabel} rulings, or Halal ingredient alternatives.`
+        : `Ask any question about **${productName}** (${verdict}), its additives, or ${madhhabLabel} rulings.`,
       modelUsed: "Quick Fiqh Q&A",
       citations: ["JAKIM MS 1500 notes"],
       timestamp: "Just now",
@@ -179,7 +192,9 @@ export function AskSheikhAI({
       const errorMsg: Message = {
         id: `error-${Date.now()}`,
         sender: "scholar",
-        text: `Unable to reach the Q&A server right now. For **${productName}**, check the ingredient notes above and avoid doubtful items (*Wara'*) until the source is confirmed.`,
+        text: isGeneral
+          ? `Unable to reach the Q&A server right now. For doubtful E-codes like E471, E120, or uncertified gelatin (E441), check the manufacturer source or avoid doubtful items (*Wara'*).`
+          : `Unable to reach the Q&A server right now. For **${productName}**, check the ingredient notes above and avoid doubtful items (*Wara'*) until the source is confirmed.`,
         modelUsed: "Offline Notes",
         citations: ["MS 1500 reference notes"],
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -191,15 +206,21 @@ export function AskSheikhAI({
   };
 
   return (
-    <div className="w-full bg-white border border-[#EAE6DF] rounded-3xl overflow-hidden shadow-sm flex flex-col">
+    <div
+      className={
+        onClose
+          ? "w-full h-full bg-white flex flex-col overflow-hidden"
+          : "w-full bg-white border border-[#EAE6DF] rounded-3xl overflow-hidden shadow-sm flex flex-col"
+      }
+    >
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#1E3A2F] via-[#2A4D3E] to-[#1E3A2F] px-5 py-4 text-white flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
+      <div className="bg-gradient-to-r from-[#1E3A2F] via-[#2A4D3E] to-[#1E3A2F] px-5 py-4 text-white flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#D4AF37]/20 border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="font-serif font-bold text-base sm:text-lg tracking-wide text-white">
                 Ask Sheikh AI
               </h4>
@@ -207,20 +228,37 @@ export function AskSheikhAI({
                 Quick Fiqh Q&amp;A
               </span>
             </div>
-            <p className="text-xs text-[#FAF8F5]/80">
-              Ask about {productName} ingredients or rulings.
+            <p className="text-xs text-[#FAF8F5]/80 truncate">
+              {isGeneral
+                ? "Ask about E-codes, Gelatin, Madhhabs, or Halal alternatives."
+                : `Ask about ${productName} ingredients or rulings.`}
             </p>
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
-          <Scale className="w-3.5 h-3.5 text-[#D4AF37]" />
-          <span>{madhhabLabel}</span>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
+            <Scale className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span>{madhhabLabel}</span>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playClick();
+                onClose();
+              }}
+              aria-label="Close Fiqh AI assistant"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Suggested Quick Prompt Pills */}
-      <div className="px-4 py-3 bg-[#FAF8F5] border-b border-[#EAE6DF] flex flex-wrap items-center gap-2 text-xs">
+      <div className="px-4 py-3 bg-[#FAF8F5] border-b border-[#EAE6DF] flex flex-wrap items-center gap-2 text-xs shrink-0">
         <span className="text-[10px] font-bold text-[#78716C] uppercase tracking-wider flex items-center gap-1 mr-0.5">
           <Sparkles className="w-3 h-3 text-[#D4AF37]" /> Suggested:
         </span>
@@ -238,7 +276,11 @@ export function AskSheikhAI({
       </div>
 
       {/* Chat Messages Container */}
-      <div className="p-4 sm:p-5 space-y-4 max-h-[380px] overflow-y-auto bg-gradient-to-b from-[#FAF8F5]/40 to-white">
+      <div
+        className={`p-4 sm:p-5 space-y-4 overflow-y-auto bg-gradient-to-b from-[#FAF8F5]/40 to-white ${
+          onClose ? "flex-1 min-h-0" : "max-h-[380px]"
+        }`}
+      >
         {messages.map((m) => {
           const isUser = m.sender === "user";
           return (
@@ -313,13 +355,17 @@ export function AskSheikhAI({
           e.preventDefault();
           handleSend();
         }}
-        className="p-3 bg-white border-t border-[#EAE6DF] flex items-center gap-2"
+        className="p-3 bg-white border-t border-[#EAE6DF] flex items-center gap-2 shrink-0"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`Ask Sheikh AI about ${productName} (e.g. "Can I eat this in Hanafi?", "Halal alternatives?")...`}
+          placeholder={
+            isGeneral
+              ? "Ask about E471, E120, Gelatin, or Hanafi rulings..."
+              : `Ask Sheikh AI about ${productName} (e.g. "Can I eat this in Hanafi?", "Halal alternatives?")...`
+          }
           className="flex-1 px-4 py-2.5 rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] text-xs text-[#1C1917] focus:bg-white focus:border-[#1E3A2F] focus:outline-none transition-colors"
           disabled={isLoading}
         />
