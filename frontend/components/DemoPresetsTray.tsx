@@ -3,6 +3,7 @@
 import React from "react";
 import { FlaskConical } from "lucide-react";
 import { soundManager } from "../lib/soundEffects";
+import { MadhhabProfile } from "../lib/types";
 
 export interface DemoPreset {
   id: string;
@@ -70,10 +71,16 @@ export const DEMO_PRESETS: DemoPreset[] = [
 interface DemoPresetsTrayProps {
   onSelectPreset: (preset: DemoPreset) => void;
   selectedPresetId?: string | null;
+  selectedMadhhab?: MadhhabProfile;
   isLoading?: boolean;
 }
 
-export function DemoPresetsTray({ onSelectPreset, selectedPresetId, isLoading }: DemoPresetsTrayProps) {
+export function DemoPresetsTray({
+  onSelectPreset,
+  selectedPresetId,
+  selectedMadhhab = "standard",
+  isLoading,
+}: DemoPresetsTrayProps) {
   const handleSelect = (p: DemoPreset) => {
     soundManager.playClick();
     onSelectPreset(p);
@@ -107,10 +114,19 @@ export function DemoPresetsTray({ onSelectPreset, selectedPresetId, isLoading }:
       <div className="grid grid-cols-2 gap-2.5">
         {DEMO_PRESETS.map((preset) => {
           const isSelected = selectedPresetId === preset.id;
+          const effectiveVerdict =
+            preset.id === "macarons" && selectedMadhhab === "hanafi"
+              ? "HARAM"
+              : preset.verdictType;
+          const effectiveLabel =
+            preset.id === "macarons" && selectedMadhhab === "hanafi"
+              ? "E120 Carmine (Haram)"
+              : preset.verdictLabel;
+
           const badgeColor =
-            preset.verdictType === "HALAL"
+            effectiveVerdict === "HALAL"
               ? "bg-[#059669]/10 text-[#059669] border-[#059669]/30"
-              : preset.verdictType === "HARAM"
+              : effectiveVerdict === "HARAM"
               ? "bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/30"
               : "bg-[#D97706]/10 text-[#B45309] border-[#D97706]/30";
 
@@ -134,7 +150,7 @@ export function DemoPresetsTray({ onSelectPreset, selectedPresetId, isLoading }:
                   <span
                     className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border tracking-tight shrink-0 ${badgeColor}`}
                   >
-                    {preset.verdictType}
+                    {effectiveVerdict}
                   </span>
                 </div>
                 <div className="font-semibold text-xs text-[#1C1917] truncate leading-tight">
@@ -145,7 +161,7 @@ export function DemoPresetsTray({ onSelectPreset, selectedPresetId, isLoading }:
 
               <div className="mt-2.5 pt-1.5 border-t border-[#EAE6DF]/60 flex items-center justify-between gap-1 text-[10px] text-[#1E3A2F] font-medium">
                 <span className="truncate text-[#78716C] text-[9px] min-w-0">
-                  {preset.verdictLabel}
+                  {effectiveLabel}
                 </span>
                 {isSelected && isLoading ? (
                   <span className="flex items-center gap-1 text-[10px] text-[#1E3A2F] font-bold shrink-0">

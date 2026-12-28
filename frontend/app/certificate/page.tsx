@@ -28,6 +28,13 @@ function formatMadhhab(profile?: string): string {
   }
 }
 
+function formatSummaryMadhhab(summary: string): string {
+  return summary.replace(
+    /\b(standard|hanafi|shafii|strict)\b(?=\s+(?:profile|school|fiqh|jurisprudence))/gi,
+    (match) => formatMadhhab(match)
+  );
+}
+
 export default function CertificatePage() {
   const sealCanvasRef = useRef<HTMLCanvasElement>(null);
   const [audit, setAudit] = useState<AuditResponse | null>(null);
@@ -421,7 +428,7 @@ export default function CertificatePage() {
             Ingredient Summary
           </h3>
           <p className="text-xs sm:text-sm text-[#44403C] leading-relaxed bg-white p-4 rounded-xl border border-[#EAE6DF]">
-            {audit.verdict_summary}
+            {formatSummaryMadhhab(audit.verdict_summary)}
           </p>
         </div>
 

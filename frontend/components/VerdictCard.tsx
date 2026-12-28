@@ -42,6 +42,13 @@ function formatMadhhabName(profile?: string): string {
   }
 }
 
+function formatSummaryMadhhab(summary: string): string {
+  return summary.replace(
+    /\b(standard|hanafi|shafii|strict)\b(?=\s+(?:profile|school|fiqh|jurisprudence))/gi,
+    (match) => formatMadhhabName(match)
+  );
+}
+
 function computeEvidenceStats(audit: AuditResponse) {
   const totalIngredients = audit.ingredients.length;
   const unverifiedCount = audit.ingredients.filter((i) => i.status === "NEEDS_REVIEW").length;
@@ -290,7 +297,7 @@ export function VerdictCard({
 
           {/* Summary */}
           <p className="text-sm sm:text-base text-[#44403C] leading-relaxed font-normal">
-            {audit.verdict_summary}
+            {formatSummaryMadhhab(audit.verdict_summary)}
           </p>
 
           {/* Extracted Label Evidence Strip (Verbatim snippets for flagged Haram / Mushbooh items) */}

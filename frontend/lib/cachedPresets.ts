@@ -3,11 +3,33 @@ import { AuditResponse, IngredientItem, MadhhabProfile, VerdictStatus } from "./
 const DISCLAIMER =
   "TaqwaLens provides educational compliance analysis and is not a religious decree (fatwa). Verify with accredited scholars.";
 
+function formatMadhhabLabel(madhhab: MadhhabProfile): string {
+  switch (madhhab) {
+    case "hanafi":
+      return "Hanafi";
+    case "shafii":
+      return "Shafi'i";
+    case "strict":
+      return "Strict";
+    default:
+      return "Standard";
+  }
+}
+
 function formatFlaggedLine(item: IngredientItem): string {
   const nameClean = item.name.trim();
   const rawClean = item.raw_text.trim();
   if (!rawClean || rawClean.toLowerCase() === nameClean.toLowerCase()) {
     return `- ${nameClean}`;
+  }
+  const nameBase = nameClean.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
+  const rawBase = rawClean.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
+  if (
+    nameBase &&
+    rawBase &&
+    (nameBase === rawBase || rawBase.startsWith(nameBase) || nameBase.startsWith(rawBase))
+  ) {
+    return `- ${rawClean.replace(/\bColor\s+(?=\()/i, "")}`;
   }
   return `- ${nameClean} (${rawClean})`;
 }
@@ -86,7 +108,7 @@ function buildAuditResponse(params: {
     verdictColor = "#DC2626";
     verdictSummary = `Prohibited substance(s) detected: ${haramItems
       .map((i) => i.name)
-      .join(", ")}. This product does not meet standard Halal dietary criteria under the ${params.madhhab} profile.`;
+      .join(", ")}. This product does not meet standard Halal dietary criteria under the ${formatMadhhabLabel(params.madhhab)} profile.`;
   } else if (mushboohItems.length > 0) {
     overallVerdict = "MUSHBOOH";
     verdictLabel = "Mushbooh (Verification Required)";

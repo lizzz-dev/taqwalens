@@ -463,18 +463,20 @@ export default function Home() {
               Primary Interactive Terminal: Badge, Headline, Scanner Bay, and Live Audit Results */}
           <div className="lg:col-span-7 flex flex-col items-start space-y-6 w-full">
             {/* Badge */}
-            <div className="text-xs font-semibold tracking-wider uppercase text-emerald-800 bg-emerald-50/80 border border-emerald-200/60 px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-2xs">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Halal E-Code Checker</span>
+            <div className="text-[11px] font-semibold tracking-wider uppercase text-[#1E3A2F] bg-[#EBF2EE] border border-[#1E3A2F]/20 px-3.5 py-1.5 rounded-full inline-flex items-center gap-2 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+              <span>Halal E&#8209;Code Checker</span>
             </div>
 
             {/* Studio Header Typography */}
             <div>
-              <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-serif font-medium text-slate-900 leading-[1.15] tracking-tight">
-                Check any food label in seconds.
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold text-[#1C1917] leading-[1.08] tracking-tight">
+                Check any food label, <br />
+                <span className="text-[#1E3A2F]">know what is inside.</span>
               </h1>
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mt-4 mb-2">
-                Upload a label photo or enter a barcode to check ingredients and E-codes.
+              <p className="text-base sm:text-lg text-[#57534E] leading-relaxed max-w-xl mt-3.5 mb-2">
+                Upload a label photo or enter a barcode to check ingredients and{" "}
+                <span className="whitespace-nowrap">E&#8209;codes.</span>
               </p>
             </div>
 
@@ -512,6 +514,7 @@ export default function Home() {
               <DemoPresetsTray
                 onSelectPreset={handleSelectDemoPreset}
                 selectedPresetId={selectedPresetId}
+                selectedMadhhab={selectedMadhhab}
                 isLoading={isLoading}
               />
             </div>

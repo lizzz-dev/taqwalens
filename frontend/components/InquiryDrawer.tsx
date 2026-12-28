@@ -4,22 +4,61 @@ import React, { useEffect, useState } from "react";
 import { Mail, Send, Copy, Check, ExternalLink, HelpCircle } from "lucide-react";
 import { AuditResponse } from "../lib/types";
 
-/** Deduplicates redundant bullet labels like "Vanilla Extract (Vanilla Extract)" or repeated raw text. */
+/** Splits a line like "- Name (Raw Text)" even when nested parentheses exist, and collapses duplicates cleanly. */
+function splitTrailingParen(text: string): [string, string] | null {
+  const trimmed = text.trimEnd();
+  if (!trimmed.endsWith(")")) return null;
+  let depth = 0;
+  for (let i = trimmed.length - 1; i >= 0; i--) {
+    const ch = trimmed[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      depth--;
+      if (depth === 0) {
+        const left = trimmed.slice(0, i).trim();
+        const inner = trimmed.slice(i + 1, -1).trim();
+        return left ? [left, inner] : null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Deduplicates redundant bullet labels such as "Vanilla Extract (Vanilla Extract)" or Carmine duplicates. */
 function sanitizeEmailDraft(raw: string): string {
   return raw
     .split("\n")
     .map((line) => {
-      const match = line.match(/^([-•*]\s*)(.+?)\s*\(([^)]+)\)\s*$/);
-      if (!match) return line;
-      const [, prefix, name, paren] = match;
-      const normName = name.trim().toLowerCase();
-      const normParen = paren.trim().toLowerCase();
+      const prefixMatch = line.match(/^([-•*]\s*)(.+)$/);
+      if (!prefixMatch) return line;
+      const [, prefix, rest] = prefixMatch;
+      const split = splitTrailingParen(rest);
+      if (!split) return line;
+
+      const [namePart, parenPart] = split;
+      const normName = namePart.toLowerCase();
+      const normParen = parenPart.toLowerCase();
+
       if (!normParen || normName === normParen || normName.includes(normParen)) {
-        return `${prefix}${name.trim()}`;
+        return `${prefix}${namePart}`;
       }
       if (normParen.includes(normName)) {
-        return `${prefix}${paren.trim()}`;
+        return `${prefix}${parenPart}`;
       }
+
+      const baseName = namePart.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
+      const baseParen = parenPart.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
+      if (
+        baseName &&
+        baseParen &&
+        (baseName === baseParen ||
+          baseParen.startsWith(baseName) ||
+          baseName.startsWith(baseParen))
+      ) {
+        const cleaned = parenPart.replace(/\bColor\s+(?=\()/i, "").trim();
+        return `${prefix}${cleaned}`;
+      }
+
       return line;
     })
     .join("\n");

@@ -434,7 +434,7 @@ export function Compliance3DShowcase({ indexedCount = 0 }: { indexedCount?: numb
             <div className="p-2.5 rounded-xl bg-white border border-[#EAE6DF] shadow-2xs">
               <span className="text-[10px] font-mono text-[#78716C] uppercase tracking-wider block">Database</span>
               <span className="text-xs font-bold text-[#1E3A2F]">
-                {indexedCount > 0 ? `${indexedCount} Additives` : "Additives Index"}
+                {indexedCount > 0 ? indexedCount : 729} Additives
               </span>
             </div>
 
