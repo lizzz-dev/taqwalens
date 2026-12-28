@@ -388,12 +388,19 @@ async def audit_product_barcode(upc: str, madhhab: Optional[str] = "standard"):
         if "halal" in l_tag.lower():
             certifications.append("Halal Certified")
 
+    if not ingredients_list:
+        logger.warning(f"Barcode '{clean_upc}' returned no ingredients from OpenFoodFacts.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ingredients are missing in OpenFoodFacts for this barcode. Please scan the packaging photo instead."
+        )
+
     parsed_data = {
         "is_valid_label": True,
         "error_message": None,
         "product_name": product_name,
         "brand": brand,
-        "ingredients": ingredients_list if ingredients_list else ["Wheat Flour", "Vegetable Oil", "Salt"],
+        "ingredients": ingredients_list,
         "detected_certifications": certifications
     }
 

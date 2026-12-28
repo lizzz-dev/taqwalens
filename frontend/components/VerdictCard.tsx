@@ -1,46 +1,69 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { CheckCircle2, AlertTriangle, XCircle, HelpCircle, ShieldCheck, Sparkles, Clock, Award, Share2, Check, Scale } from "lucide-react";
+import React, { useState } from "react";
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  HelpCircle,
+  ShieldCheck,
+  Sparkles,
+  Clock,
+  Award,
+  Share2,
+  Check,
+  Scale,
+  Database,
+  FileText,
+  Camera,
+} from "lucide-react";
 import { AuditResponse, VerdictStatus } from "../lib/types";
 import { formatTime } from "../lib/utils";
 
 interface VerdictCardProps {
   audit: AuditResponse;
   onOpenCertificate?: () => void;
+  isOfflineCache?: boolean;
 }
 
-export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
+type ConfidenceLevel = "High" | "Medium" | "Low";
+
+function computeEvidenceStats(audit: AuditResponse) {
+  const totalIngredients = audit.ingredients.length;
+  const unverifiedCount = audit.ingredients.filter((i) => i.status === "NEEDS_REVIEW").length;
+  const verifiedCount = totalIngredients - unverifiedCount;
+  const doubtfulCount = audit.ingredients.filter((i) => i.status === "MUSHBOOH").length;
+  const unverifiedRatio = totalIngredients > 0 ? unverifiedCount / totalIngredients : 1;
+
+  let confidenceLevel: ConfidenceLevel = "High";
+  if (
+    totalIngredients <= 2 ||
+    unverifiedRatio > 0.5 ||
+    audit.overall_verdict === "NEEDS_REVIEW"
+  ) {
+    confidenceLevel = "Low";
+  } else if (unverifiedCount > 0 || doubtfulCount > 0) {
+    confidenceLevel = "Medium";
+  }
+
+  return {
+    totalIngredients,
+    verifiedCount,
+    unverifiedCount,
+    doubtfulCount,
+    confidenceLevel,
+  };
+}
+
+export function VerdictCard({
+  audit,
+  onOpenCertificate,
+  isOfflineCache = false,
+}: VerdictCardProps) {
   const [copied, setCopied] = useState(false);
 
-  // 3D subtle card tilt
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-
-  const mouseXSpring = useSpring(x, { stiffness: 200, damping: 20 });
-  const mouseYSpring = useSpring(y, { stiffness: 200, damping: 20 });
-
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["3deg", "-3deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-3deg", "3deg"]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    x.set(mouseX / rect.width - 0.5);
-    y.set(mouseY / rect.height - 0.5);
-  };
-
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
-  };
-
   const handleCopySummary = () => {
-    const text = `TaqwaLens Compliance Audit\nProduct: ${audit.product_name} (${audit.brand || "Unspecified"})\nVerdict: ${audit.overall_verdict}\nJuristic Profile: ${audit.madhhab_profile || "Standard Consensus"}\nFindings: ${audit.verdict_summary}\nVerified via TaqwaLens Halal Intelligence`;
+    const text = `TaqwaLens Compliance Audit\nProduct: ${audit.product_name} (${audit.brand || "Unspecified"})\nVerdict: ${audit.overall_verdict}\nJuristic Profile: ${audit.madhhab_profile || "Standard Consensus"}\nFindings: ${audit.verdict_summary}\nChecked via TaqwaLens Ingredient Auditor`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -57,8 +80,6 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
           badgeBorder: "border-[#CBE0D4]",
           cardBorder: "border-[#CBE0D4]",
           accentDot: "bg-[#22C55E]",
-          score: 100,
-          scoreColor: "#059669",
         };
       case "HARAM":
         return {
@@ -69,8 +90,6 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
           badgeBorder: "border-[#FECACA]",
           cardBorder: "border-[#FECACA]",
           accentDot: "bg-[#EF4444]",
-          score: 0,
-          scoreColor: "#DC2626",
         };
       case "MUSHBOOH":
         return {
@@ -81,8 +100,6 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
           badgeBorder: "border-[#F5DEB3]",
           cardBorder: "border-[#F5DEB3]",
           accentDot: "bg-[#F59E0B]",
-          score: 55,
-          scoreColor: "#D97706",
         };
       default:
         return {
@@ -93,31 +110,28 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
           badgeBorder: "border-[#EAE6DF]",
           cardBorder: "border-[#EAE6DF]",
           accentDot: "bg-[#A8A29E]",
-          score: 50,
-          scoreColor: "#64748B",
         };
     }
   };
 
   const config = getVerdictConfig(audit.overall_verdict);
   const StatusIcon = config.icon;
+  const stats = computeEvidenceStats(audit);
+  const showOfflineBadge = isOfflineCache || audit.metadata?.model_used === "Offline Demo Cache";
 
-  // SVG Radial Score Ring values
-  const radius = 22;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (config.score / 100) * circumference;
+  const flaggedEvidenceItems = audit.flagged_items.filter(
+    (item) => item.status === "HARAM" || item.status === "MUSHBOOH"
+  );
+
+  const confidenceStyles: Record<ConfidenceLevel, string> = {
+    High: "bg-[#F0F5F2] border-[#CBE0D4] text-[#1E3A2F]",
+    Medium: "bg-[#FCF7ED] border-[#F5DEB3] text-[#92400E]",
+    Low: "bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]",
+  };
 
   return (
-    <div style={{ perspective: "1000px" }} className="w-full">
-      <motion.div
-        ref={cardRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        style={{
-          rotateX,
-          rotateY,
-          transformStyle: "preserve-3d",
-        }}
+    <div className="w-full">
+      <div
         className={`relative w-full rounded-2xl bg-white border ${config.cardBorder} p-5 sm:p-8 transition-shadow duration-300 shadow-sm hover:shadow-md`}
       >
         <div className="relative z-10 flex flex-col gap-6">
@@ -144,52 +158,20 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
                     </span>
                   </>
                 )}
+                {showOfflineBadge && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCF7ED] border border-[#D4AF37]/60 text-[#92400E] text-[10px] font-semibold normal-case tracking-normal">
+                    <Database className="w-3 h-3 text-[#B45309]" />
+                    <span>Demo Sample (Offline Cache)</span>
+                  </span>
+                )}
               </div>
               <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#1C1917] tracking-tight">
                 {audit.product_name}
               </h2>
             </div>
 
-            {/* Verdict Badge, Radial Confidence Ring & Actions */}
+            {/* Verdict Badge & Actions */}
             <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-              {/* Radial Confidence Meter */}
-              <div className="flex items-center gap-2 bg-[#FAF8F5] border border-[#EAE6DF] px-3 py-1.5 rounded-full shadow-2xs">
-                <div className="relative w-8 h-8 flex items-center justify-center">
-                  <svg className="w-8 h-8 -rotate-90">
-                    <circle
-                      cx="16"
-                      cy="16"
-                      r={radius}
-                      stroke="#EAE6DF"
-                      strokeWidth="3"
-                      fill="none"
-                    />
-                    <circle
-                      cx="16"
-                      cy="16"
-                      r={radius}
-                      stroke={config.scoreColor}
-                      strokeWidth="3"
-                      fill="none"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={strokeDashoffset}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="absolute text-[10px] font-bold font-mono text-[#1C1917]">
-                    {config.score}%
-                  </span>
-                </div>
-                <div className="flex flex-col text-left">
-                  <span className="text-[9px] uppercase tracking-wider text-[#A8A29E] font-semibold">
-                    Confidence
-                  </span>
-                  <span className="text-[11px] font-bold text-[#1C1917] leading-none">
-                    {config.score === 100 ? "Clear" : config.score === 0 ? "Blocked" : "Mixed"}
-                  </span>
-                </div>
-              </div>
-
               {/* Status Pill */}
               <div
                 className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full border ${config.badgeBorder} ${config.badgeBg} shadow-2xs`}
@@ -215,15 +197,104 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
             </div>
           </div>
 
+          {/* Low Confidence Scan Warning Banner */}
+          {stats.confidenceLevel === "Low" && (
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]">
+              <Camera className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="text-xs sm:text-sm font-bold text-[#991B1B]">
+                  Low Confidence Scan
+                </div>
+                <p className="text-xs text-[#7F1D1D] leading-relaxed">
+                  Only {stats.totalIngredients} ingredient(s) were extracted or over half could not be verified in the E-code database. Please retake a clearer, flatter, well-lit photo of the full ingredient panel instead of relying on this partial read.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Genuine Evidence Stats Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] px-4 py-3 flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-[#78716C]">
+                Extracted Items
+              </span>
+              <span className="text-sm font-bold font-mono text-[#1C1917]">
+                {stats.totalIngredients}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] px-4 py-3 flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-[#78716C]">
+                Verified / Unverified
+              </span>
+              <span className="text-xs font-semibold font-mono text-[#1C1917]">
+                <span className="text-[#1E3A2F]">{stats.verifiedCount} matched</span>
+                <span className="text-[#A8A29E] mx-1.5">/</span>
+                <span className={stats.unverifiedCount > 0 ? "text-[#B45309]" : "text-[#78716C]"}>
+                  {stats.unverifiedCount} review
+                </span>
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] px-4 py-3 flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-[#78716C]">
+                Scan Confidence
+              </span>
+              <span
+                className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${confidenceStyles[stats.confidenceLevel]}`}
+              >
+                {stats.confidenceLevel}
+              </span>
+            </div>
+          </div>
+
           {/* Core Findings & Technical Analysis */}
           <div className="space-y-2">
             <h3 className="text-xs uppercase tracking-wider text-[#78716C] font-semibold">
-              Dietary Findings & Analysis
+              Dietary Findings &amp; Analysis
             </h3>
             <p className="text-sm sm:text-base text-[#44403C] leading-relaxed font-normal">
               {audit.verdict_summary}
             </p>
           </div>
+
+          {/* Extracted Label Evidence Strip (Verbatim snippets for flagged Haram / Mushbooh items) */}
+          {flaggedEvidenceItems.length > 0 && (
+            <div className="rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1C1917]">
+                <FileText className="w-3.5 h-3.5 text-[#1E3A2F]" />
+                <span>Extracted Label Evidence</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {flaggedEvidenceItems.map((item, idx) => {
+                  const isHaram = item.status === "HARAM";
+                  return (
+                    <div
+                      key={`${item.name}-${idx}`}
+                      className={`inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs ${
+                        isHaram
+                          ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                          : "bg-[#FCF7ED] border-[#F5DEB3] text-[#92400E]"
+                      }`}
+                    >
+                      <span
+                        className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                          isHaram
+                            ? "bg-[#DC2626] text-white"
+                            : "bg-[#D97706] text-white"
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                      <span className="font-mono text-[11px] font-medium">
+                        &ldquo;{item.raw_text}&rdquo;
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Dietary Tags & Allergens (if detected) */}
           {((audit.dietary_tags && audit.dietary_tags.length > 0) ||
@@ -260,7 +331,7 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
               </span>
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#2D5A46]" />
-                <span>Verified with MS 1500 Guidelines</span>
+                <span>Cross-checked with MS 1500 reference notes</span>
               </span>
             </div>
 
@@ -285,7 +356,7 @@ export function VerdictCard({ audit, onOpenCertificate }: VerdictCardProps) {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -133,7 +133,7 @@ async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
         raise ValueError("GEMINI_API_KEY is not configured in .env")
 
     # Try supported active models in order of latency and quota resilience
-    candidate_models = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"]
+    candidate_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
     last_err = None
 
     for model_name in candidate_models:
@@ -163,7 +163,7 @@ async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
     try:
         import httpx
         import base64
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
         b64_img = base64.b64encode(image_bytes).decode("utf-8")
         payload = {
             "contents": [{
@@ -179,7 +179,7 @@ async def call_gemini_vision(image_bytes: bytes) -> Tuple[dict, str]:
             res.raise_for_status()
             data = res.json()
             raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
-            return _clean_json_output(raw_text), "gemini-3.5-flash-lite-rest"
+            return _clean_json_output(raw_text), "gemini-2.5-flash-rest"
     except Exception as rest_err:
         logger.error(f"Gemini REST fallback also failed: {rest_err}")
         raise RuntimeError(f"All Gemini vision candidate models failed (Last SDK error: {last_err}, REST error: {rest_err})")

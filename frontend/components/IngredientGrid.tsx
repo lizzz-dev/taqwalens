@@ -1,8 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { IngredientItem, VerdictStatus } from "../lib/types";
-import { CheckCircle2, AlertTriangle, XCircle, Info, ChevronDown, ChevronUp, BookOpen, Layers } from "lucide-react";
+import { findEcodeExplainer } from "../lib/ecodeExplainer";
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Info,
+  ChevronDown,
+  ChevronUp,
+  BookOpen,
+  Layers,
+  Languages,
+  Eye,
+} from "lucide-react";
 
 interface IngredientGridProps {
   ingredients: IngredientItem[];
@@ -10,11 +23,13 @@ interface IngredientGridProps {
 
 export function IngredientGrid({ ingredients }: IngredientGridProps) {
   const [selectedItem, setSelectedItem] = useState<IngredientItem | null>(null);
+  const [explainerLang, setExplainerLang] = useState<"en" | "ur">("en");
 
   const totalCount = ingredients.length;
   const halalCount = ingredients.filter((i) => i.status === "HALAL").length;
   const mushboohCount = ingredients.filter((i) => i.status === "MUSHBOOH").length;
   const haramCount = ingredients.filter((i) => i.status === "HARAM").length;
+  const needsReviewCount = ingredients.filter((i) => i.status === "NEEDS_REVIEW").length;
 
   const getStatusStyles = (status: VerdictStatus) => {
     switch (status) {
@@ -49,6 +64,8 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
     }
   };
 
+  const selectedExplainer = selectedItem ? findEcodeExplainer(selectedItem) : null;
+
   return (
     <div className="w-full space-y-5">
       {/* Metric Summary Bar */}
@@ -60,7 +77,7 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
           </span>
         </h3>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F0F5F2] border border-[#CBE0D4] text-[#1E3A2F] font-medium shadow-2xs">
             <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
             {halalCount} Permissible
@@ -77,6 +94,12 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
               {haramCount} Prohibited
             </span>
           )}
+          {needsReviewCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF8F5] border border-[#EAE6DF] text-[#57534E] font-medium shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#A8A29E]" />
+              {needsReviewCount} Unverified
+            </span>
+          )}
         </div>
       </div>
 
@@ -85,6 +108,7 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
         {ingredients.map((item, idx) => {
           const styles = getStatusStyles(item.status);
           const isSelected = selectedItem === item;
+          const hasExplainer = Boolean(findEcodeExplainer(item));
 
           return (
             <button
@@ -98,11 +122,18 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
                 <styles.icon className={`w-4 h-4 shrink-0 ${styles.iconColor}`} />
                 <div className="truncate">
                   <div className="text-sm font-medium truncate text-[#1C1917]">{item.name}</div>
-                  {item.additive_detail?.code && (
-                    <span className="text-[11px] text-[#78716C]">
-                      Additive Code: {item.additive_detail.code}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {item.additive_detail?.code && (
+                      <span className="text-[11px] text-[#78716C]">
+                        Code: {item.additive_detail.code}
+                      </span>
+                    )}
+                    {hasExplainer && (
+                      <span className="text-[10px] font-medium text-[#1E3A2F] bg-emerald-50 border border-emerald-200/70 px-1.5 rounded">
+                        Tap to explain
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -110,7 +141,7 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
                 <span
                   className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${styles.badge}`}
                 >
-                  {item.status}
+                  {item.status === "NEEDS_REVIEW" ? "REVIEW" : item.status}
                 </span>
                 {isSelected ? (
                   <ChevronUp className="w-3.5 h-3.5 text-[#78716C]" />
@@ -123,55 +154,128 @@ export function IngredientGrid({ ingredients }: IngredientGridProps) {
         })}
       </div>
 
-      {/* Selected Item Expanded Detail Inspector */}
-      {selectedItem && (
-        <div className="p-6 rounded-2xl border border-[#EAE6DF] bg-white space-y-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-start justify-between gap-4 border-b border-[#F0EBE1] pb-3.5">
-            <div>
-              <div className="flex items-center gap-2 text-xs text-[#78716C] mb-1 font-medium">
-                <span>Ingredient Compliance Profile</span>
-                {selectedItem.additive_detail?.code && (
-                  <span>• E-Number: {selectedItem.additive_detail.code}</span>
-                )}
+      {/* Selected Item Expanded Detail Inspector with Framer Motion AnimatePresence */}
+      <AnimatePresence initial={false} mode="wait">
+        {selectedItem && (
+          <motion.div
+            key={`${selectedItem.name}-${selectedItem.raw_text}`}
+            initial={{ opacity: 0, height: 0, y: -6 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="p-6 rounded-2xl border border-[#EAE6DF] bg-white space-y-4 shadow-sm">
+              <div className="flex items-start justify-between gap-4 border-b border-[#F0EBE1] pb-3.5">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#78716C] font-medium">
+                    <span>Ingredient Compliance Profile</span>
+                    {selectedItem.additive_detail?.code && (
+                      <span>• E-Number: {selectedItem.additive_detail.code}</span>
+                    )}
+                  </div>
+                  <h4 className="text-xl font-serif font-bold text-[#1C1917]">
+                    {selectedItem.name}
+                  </h4>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#EAE6DF] text-xs text-[#44403C] mt-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#78716C]">
+                      Label quote:
+                    </span>
+                    <span className="font-mono font-medium text-[#1C1917]">
+                      &ldquo;{selectedItem.raw_text}&rdquo;
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedItem(null)}
+                  className="text-xs font-medium text-[#78716C] hover:text-[#1C1917] px-3 py-1.5 rounded-full bg-[#FAF8F5] border border-[#EAE6DF] shrink-0"
+                >
+                  Close
+                </button>
               </div>
-              <h4 className="text-xl font-serif font-bold text-[#1C1917]">{selectedItem.name}</h4>
-              <p className="text-xs text-[#78716C] mt-0.5">
-                Label declaration: &quot;{selectedItem.raw_text}&quot;
-              </p>
-            </div>
-            <button
-              onClick={() => setSelectedItem(null)}
-              className="text-xs font-medium text-[#78716C] hover:text-[#1C1917] px-3 py-1.5 rounded-full bg-[#FAF8F5] border border-[#EAE6DF]"
-            >
-              Close
-            </button>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#EAE6DF] space-y-1">
-              <span className="text-[#78716C] font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
-                <Layers className="w-3.5 h-3.5 text-[#2D5A46]" />
-                Source Origin
-              </span>
-              <p className="font-medium text-[#1C1917] capitalize text-sm">
-                {selectedItem.source || selectedItem.additive_detail?.source || "Unstated / Ambiguous"}
-              </p>
-            </div>
+              {/* Quick Plain-English / Roman Urdu Explainer */}
+              {selectedExplainer && (
+                <div className="p-4 rounded-xl bg-[#F0F5F2]/70 border border-[#CBE0D4] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#1E3A2F]">
+                      <Languages className="w-4 h-4 text-[#1E3A2F]" />
+                      <span>Quick Guide: {selectedExplainer.label}</span>
+                    </div>
 
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#EAE6DF] space-y-1 md:col-span-2">
-              <span className="text-[#78716C] font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
-                <BookOpen className="w-3.5 h-3.5 text-[#2D5A46]" />
-                Dietary Standards & Juristic Rationale
-              </span>
-              <p className="text-[#44403C] leading-relaxed text-sm">
-                {selectedItem.reason ||
-                  selectedItem.additive_detail?.description ||
-                  "Permissible standard food ingredient. No animal derivatives identified."}
-              </p>
+                    {/* English / Roman Urdu Toggle Pill */}
+                    <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[#CBE0D4] shadow-2xs">
+                      <button
+                        type="button"
+                        onClick={() => setExplainerLang("en")}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                          explainerLang === "en"
+                            ? "bg-[#1E3A2F] text-white"
+                            : "text-[#57534E] hover:text-[#1C1917]"
+                        }`}
+                      >
+                        English
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExplainerLang("ur")}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                          explainerLang === "ur"
+                            ? "bg-[#1E3A2F] text-white"
+                            : "text-[#57534E] hover:text-[#1C1917]"
+                        }`}
+                      >
+                        Roman Urdu
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-xs sm:text-sm text-[#1C1917] leading-relaxed">
+                    {(explainerLang === "en"
+                      ? selectedExplainer.english
+                      : selectedExplainer.romanUrdu
+                    ).map((line, idx) => (
+                      <p key={idx}>{line}</p>
+                    ))}
+                  </div>
+
+                  <div className="flex items-start gap-2 pt-2 border-t border-[#CBE0D4]/80 text-xs text-[#1E3A2F]">
+                    <Eye className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#1E3A2F]" />
+                    <span>
+                      <span className="font-semibold">What to check on the label: </span>
+                      {selectedExplainer.checkLabel}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#EAE6DF] space-y-1">
+                  <span className="text-[#78716C] font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
+                    <Layers className="w-3.5 h-3.5 text-[#2D5A46]" />
+                    Source Origin
+                  </span>
+                  <p className="font-medium text-[#1C1917] capitalize text-sm">
+                    {selectedItem.source || selectedItem.additive_detail?.source || "Unstated / Ambiguous"}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#EAE6DF] space-y-1 md:col-span-2">
+                  <span className="text-[#78716C] font-semibold uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
+                    <BookOpen className="w-3.5 h-3.5 text-[#2D5A46]" />
+                    Dietary Standards &amp; Juristic Rationale
+                  </span>
+                  <p className="text-[#44403C] leading-relaxed text-sm">
+                    {selectedItem.reason ||
+                      selectedItem.additive_detail?.description ||
+                      "Unverified ingredient. Check manufacturer documentation if source is unclear."}
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

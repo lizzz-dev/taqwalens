@@ -104,6 +104,9 @@ export function DemoPresetsTray({ onSelectPreset, selectedPresetId, isLoading }:
               <span className="text-[10px] font-normal text-[#1E3A2F] bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded-full">
                 1-Click Demo
               </span>
+              <span className="text-[10px] font-normal text-[#92400E] bg-[#FCF7ED] border border-[#D4AF37]/40 px-1.5 py-0.5 rounded-full">
+                Offline Safe
+              </span>
             </h4>
             <p className="text-[11px] text-[#78716C] hidden sm:block">
               Select any real-world sample product to audit without physical packaging.

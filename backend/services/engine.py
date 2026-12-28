@@ -169,15 +169,15 @@ def _classify_ingredient(raw_text: str, madhhab: str = "standard") -> Ingredient
             reason="Broad category ingredient without declared plant vs animal or alcohol carrier origin."
         )
 
-    # Unlisted / Standard Ingredient (Neutral Halal status)
+    # Unlisted / Unverified Ingredient (do not silently assume Halal)
     return IngredientItem(
         name=raw_clean.title(),
         raw_text=raw_clean,
-        status=VerdictStatus.HALAL,
+        status=VerdictStatus.NEEDS_REVIEW,
         is_flagged=False,
         source=IngredientSource.UNKNOWN,
         additive_detail=None,
-        reason="Unlisted / Standard Ingredient. No prohibited or ambiguous chemical additives identified in initial scan."
+        reason="Unverified / Not in E-code database"
     )
 
 
@@ -276,6 +276,7 @@ def audit_compliance(parsed_vision_data: dict, metadata_dict: dict, madhhab: str
 
     has_haram = False
     has_mushbooh = False
+    needs_review_items: List[IngredientItem] = []
 
     for raw in raw_ingredients:
         item = _classify_ingredient(raw, madhhab=madhhab)
@@ -286,6 +287,8 @@ def audit_compliance(parsed_vision_data: dict, metadata_dict: dict, madhhab: str
         elif item.status == VerdictStatus.MUSHBOOH:
             has_mushbooh = True
             flagged_items.append(item)
+        elif item.status == VerdictStatus.NEEDS_REVIEW:
+            needs_review_items.append(item)
 
     # Detect allergens & dietary tags
     allergens, dietary_tags = _detect_allergens_and_diets(ingredients)
@@ -312,8 +315,13 @@ def audit_compliance(parsed_vision_data: dict, metadata_dict: dict, madhhab: str
         overall_verdict = VerdictStatus.HALAL
         verdict_label = "Halal"
         verdict_color = "#059669"
-        cert_info = f" Accredited certification marks detected: {', '.join(detected_certifications)}." if detected_certifications else " All identified ingredients are permissible."
-        verdict_summary = f"No prohibited or ambiguous additives identified.{cert_info}"
+        cert_info = f" Accredited certification marks detected: {', '.join(detected_certifications)}." if detected_certifications else " All matched ingredients are permissible."
+        review_note = ""
+        if needs_review_items:
+            unverified_names = ", ".join([item.name for item in needs_review_items[:5]])
+            suffix = "..." if len(needs_review_items) > 5 else ""
+            review_note = f" {len(needs_review_items)} ingredient(s) not in the E-code database and marked for review ({unverified_names}{suffix})."
+        verdict_summary = f"No prohibited or ambiguous additives identified.{cert_info}{review_note}"
 
     # Generate inquiry drafts if Mushbooh or Haram
     email_text, tweet_text, inquiry_drafts = generate_inquiry_drafts(

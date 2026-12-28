@@ -62,7 +62,8 @@ export async function compressImage(file: File, maxDim: number = 1024): Promise<
 export async function auditProductImage(
   imageFile: File | Blob,
   filename: string = "package.jpg",
-  madhhab: MadhhabProfile = "standard"
+  madhhab: MadhhabProfile = "standard",
+  signal?: AbortSignal
 ): Promise<AuditResponse> {
   if (imageFile.size > MAX_FILE_SIZE) {
     throw new Error("File size exceeds the 10MB limit. Please provide a smaller image.");
@@ -85,6 +86,7 @@ export async function auditProductImage(
   const response = await fetch(`${API_BASE_URL}/api/audit`, {
     method: "POST",
     body: formData,
+    signal,
   });
 
   if (!response.ok) {

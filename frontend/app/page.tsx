@@ -1,15 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
+import { AnimatePresence, motion } from "framer-motion";
 import { Navbar } from "../components/Navbar";
 import { Scanner } from "../components/Scanner";
-import { ProductLens3D } from "../components/3d/ProductLens3D";
-
-const Compliance3DShowcase = dynamic(
-  () => import("../components/3d/Compliance3DShowcase").then((mod) => mod.Compliance3DShowcase),
-  { ssr: false }
-);
+import { AuditPreviewCard } from "../components/AuditPreviewCard";
 import { VerdictCard } from "../components/VerdictCard";
 import { IngredientGrid } from "../components/IngredientGrid";
 import { InquiryDrawer } from "../components/InquiryDrawer";
@@ -17,14 +12,14 @@ import { Disclaimer } from "../components/Disclaimer";
 import { HistoryDrawer } from "../components/HistoryDrawer";
 import { PrintCertificateModal } from "../components/PrintCertificateModal";
 import { QuickSearchModal } from "../components/QuickSearchModal";
-import { AuthGateway } from "../components/AuthGateway";
 import { DemoPresetsTray, DemoPreset } from "../components/DemoPresetsTray";
 import { AskSheikhAI } from "../components/AskSheikhAI";
 import { ProductComparisonModal } from "../components/ProductComparisonModal";
 import { soundManager } from "../lib/soundEffects";
 import { auditProductImage, auditProductBarcode, checkBackendHealth } from "../lib/api";
-import { AuditResponse, HistoryItem, MadhhabProfile, UserProfile } from "../lib/types";
-import { AlertCircle, X, ShieldCheck, ArrowRight, Sparkles, BookOpen, Clock, ShieldAlert, Award, Barcode, ArrowRightLeft } from "lucide-react";
+import { getCachedPresetAudit } from "../lib/cachedPresets";
+import { AuditResponse, HistoryItem, MadhhabProfile } from "../lib/types";
+import { AlertCircle, X, Sparkles, Award } from "lucide-react";
 
 export default function Home() {
   const [auditResult, setAuditResult] = useState<AuditResponse | null>(null);
@@ -32,7 +27,7 @@ export default function Home() {
   const [statusText, setStatusText] = useState<string>("Analyzing image...");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean>(true);
-  const [indexedCount, setIndexedCount] = useState<number>(372);
+  const [indexedCount, setIndexedCount] = useState<number>(0);
 
   // New Enterprise Features State
   const [selectedMadhhab, setSelectedMadhhab] = useState<MadhhabProfile>("standard");
@@ -43,102 +38,35 @@ export default function Home() {
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [scannerPreviewUrl, setScannerPreviewUrl] = useState<string | null>(null);
+  const [isOfflineDemo, setIsOfflineDemo] = useState<boolean>(false);
 
-  // User Authentication & 3D Welcome Gateway State
-  // ROLLBACK TOGGLE: set ENABLE_AUTH_GATEWAY = false to bypass the gateway anytime
-  const ENABLE_AUTH_GATEWAY = true;
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-  const [isAuthGatewayOpen, setIsAuthGatewayOpen] = useState<boolean>(true);
-
-  // Check saved session and synchronize browser history (Back / Forward arrow support)
+  // Synchronize browser history (Back / Forward arrow support for studio modals)
   useEffect(() => {
-    try {
-      const savedUser = localStorage.getItem("taqwalens_auth_user");
-      const hash = window.location.hash;
-
-      if (savedUser) {
-        const parsed = JSON.parse(savedUser) as UserProfile;
-        setCurrentUser(parsed);
-        if (parsed.madhhab) {
-          setSelectedMadhhab(parsed.madhhab);
-        }
-      }
-
-      if (hash === "#gateway") {
-        setIsAuthGatewayOpen(true);
-      } else if (hash === "#studio") {
-        setIsAuthGatewayOpen(false);
-      } else if (savedUser) {
-        setIsAuthGatewayOpen(false);
-        window.history.replaceState({ screen: "studio" }, "", "#studio");
-      } else {
-        setIsAuthGatewayOpen(true);
-        window.history.replaceState({ screen: "gateway" }, "", "#gateway");
-      }
-    } catch (err) {
-      console.warn("Could not initialize session/history:", err);
-    }
-
-    // Global listener for browser Back (←) and Forward (→) buttons
     const handlePopState = (e: PopStateEvent) => {
       const hash = window.location.hash;
       const screen = e.state?.screen;
 
-      if (hash === "#gateway" || screen === "gateway") {
-        setIsAuthGatewayOpen(true);
-        setIsCertificateOpen(false);
-        setIsHistoryOpen(false);
-        setIsSearchOpen(false);
-      } else if (hash === "#certificate" || screen === "certificate") {
+      if (hash === "#certificate" || screen === "certificate") {
         setIsCertificateOpen(true);
       } else if (hash === "#history" || screen === "history") {
         setIsHistoryOpen(true);
       } else if (hash === "#search" || screen === "search") {
         setIsSearchOpen(true);
       } else {
-        // Back to Studio
-        setIsAuthGatewayOpen(false);
         setIsCertificateOpen(false);
         setIsHistoryOpen(false);
         setIsSearchOpen(false);
       }
     };
 
+    // Strip legacy #gateway / #studio hashes cleanly without redirect loops
+    if (window.location.hash === "#gateway" || window.location.hash === "#studio") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
-
-  const handleAuthenticate = (user: UserProfile) => {
-    setCurrentUser(user);
-    if (user.madhhab) {
-      setSelectedMadhhab(user.madhhab);
-    }
-    try {
-      localStorage.setItem("taqwalens_auth_user", JSON.stringify(user));
-    } catch (err) {
-      console.warn("Could not persist user session:", err);
-    }
-    window.history.pushState({ screen: "studio" }, "", "#studio");
-    setIsAuthGatewayOpen(false);
-  };
-
-  const handleOpenAuthGateway = () => {
-    window.history.pushState({ screen: "gateway" }, "", "#gateway");
-    setIsAuthGatewayOpen(true);
-  };
-
-  const handleContinueAsGuest = () => {
-    const guestUser: UserProfile = {
-      name: "Guest Evaluator",
-      email: "guest.auditor@taqwalens.org",
-      madhhab: "standard",
-      dietaryPreferences: [],
-      role: "guest",
-      avatarInitials: "⚡",
-      createdAt: Date.now(),
-    };
-    handleAuthenticate(guestUser);
-  };
 
   const handleOpenCertificateInNewTab = (audit?: AuditResponse | null) => {
     const targetAudit = audit || auditResult;
@@ -156,14 +84,15 @@ export default function Home() {
     setAuditResult(null);
     setScannerPreviewUrl(null);
     setSelectedPresetId(null);
+    setIsOfflineDemo(false);
     setErrorMessage(null);
     setIsHistoryOpen(false);
     setIsCertificateOpen(false);
     setIsSearchOpen(false);
     setIsCompareOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (window.location.hash && window.location.hash !== "#studio") {
-      window.history.pushState({ screen: "studio" }, "", "#studio");
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
   };
 
@@ -242,8 +171,38 @@ export default function Home() {
     });
   };
 
+  // Re-evaluate active offline demo preset whenever madhhab profile changes
+  useEffect(() => {
+    if (isOfflineDemo && selectedPresetId) {
+      const updated = getCachedPresetAudit(selectedPresetId, selectedMadhhab);
+      if (updated) {
+        setAuditResult(updated);
+      }
+    }
+  }, [selectedMadhhab, isOfflineDemo, selectedPresetId]);
+
+  const playVerdictTone = (verdict: AuditResponse["overall_verdict"]) => {
+    if (verdict === "HALAL") {
+      soundManager.playHalalChime();
+    } else if (verdict === "MUSHBOOH") {
+      soundManager.playMushboohTone();
+    } else if (verdict === "HARAM") {
+      soundManager.playHaramTone();
+    }
+  };
+
+  const scrollToFindings = () => {
+    setTimeout(() => {
+      const findingsEl = document.getElementById("audit-findings");
+      if (findingsEl) {
+        findingsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 150);
+  };
+
   const handleScan = async (file: File | Blob) => {
     setIsLoading(true);
+    setIsOfflineDemo(false);
     setErrorMessage(null);
     setStatusText("Preparing image for optical analysis...");
 
@@ -259,22 +218,8 @@ export default function Home() {
       const result = await auditProductImage(file, "package.jpg", selectedMadhhab);
       setAuditResult(result);
       persistAuditToHistory(result, "image");
-
-      if (result.overall_verdict === "HALAL") {
-        soundManager.playHalalChime();
-      } else if (result.overall_verdict === "MUSHBOOH") {
-        soundManager.playMushboohTone();
-      } else if (result.overall_verdict === "HARAM") {
-        soundManager.playHaramTone();
-      }
-
-      // Smoothly scroll down to the wide dossier findings
-      setTimeout(() => {
-        const findingsEl = document.getElementById("audit-findings");
-        if (findingsEl) {
-          findingsEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 150);
+      playVerdictTone(result.overall_verdict);
+      scrollToFindings();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected audit error occurred.";
       setErrorMessage(msg);
@@ -285,6 +230,7 @@ export default function Home() {
 
   const handleBarcodeScan = async (barcode: string) => {
     setIsLoading(true);
+    setIsOfflineDemo(false);
     setErrorMessage(null);
     setStatusText(`Querying global food registry for barcode ${barcode}...`);
 
@@ -300,21 +246,8 @@ export default function Home() {
       const result = await auditProductBarcode(barcode, selectedMadhhab);
       setAuditResult(result);
       persistAuditToHistory(result, "barcode", barcode);
-
-      if (result.overall_verdict === "HALAL") {
-        soundManager.playHalalChime();
-      } else if (result.overall_verdict === "MUSHBOOH") {
-        soundManager.playMushboohTone();
-      } else if (result.overall_verdict === "HARAM") {
-        soundManager.playHaramTone();
-      }
-
-      setTimeout(() => {
-        const findingsEl = document.getElementById("audit-findings");
-        if (findingsEl) {
-          findingsEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 150);
+      playVerdictTone(result.overall_verdict);
+      scrollToFindings();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Barcode audit failed.";
       setErrorMessage(msg);
@@ -425,143 +358,58 @@ export default function Home() {
 
     canvas.toBlob(
       async (blob) => {
-        if (blob) {
-          await handleScan(blob);
+        const applyFallback = () => {
+          const cached = getCachedPresetAudit(preset.id, selectedMadhhab);
+          if (cached) {
+            setIsOfflineDemo(true);
+            setAuditResult(cached);
+            persistAuditToHistory(cached, "preset");
+            playVerdictTone(cached.overall_verdict);
+            scrollToFindings();
+            return true;
+          }
+          return false;
+        };
+
+        if (!blob) {
+          if (!applyFallback()) {
+            setErrorMessage("Could not prepare demo packaging image.");
+          }
+          setIsLoading(false);
+          return;
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+        try {
+          setStatusText("Running live API audit (offline fallback ready)...");
+          const result = await auditProductImage(
+            blob,
+            `${preset.id}_sample.jpg`,
+            selectedMadhhab,
+            controller.signal
+          );
+          setIsOfflineDemo(false);
+          setAuditResult(result);
+          persistAuditToHistory(result, "preset");
+          playVerdictTone(result.overall_verdict);
+          scrollToFindings();
+        } catch (err) {
+          console.warn(`Live preset audit failed for ${preset.id}, using offline cache:`, err);
+          if (!applyFallback()) {
+            const msg = err instanceof Error ? err.message : "Demo audit failed.";
+            setErrorMessage(msg);
+          }
+        } finally {
+          clearTimeout(timeoutId);
+          setIsLoading(false);
         }
       },
       "image/jpeg",
       0.95
     );
   };
-
-  // Demo presets: Render genuine, high-contrast packaging labels onto canvas
-  // and dispatch real image streams to /api/audit to exercise full optical OCR and validation pipeline.
-  const handleLoadDemoPreset = async (presetType: "mushbooh" | "haram" | "halal" | "invalid") => {
-    setIsLoading(true);
-    setAuditResult(null);
-    setErrorMessage(null);
-    setStatusText(`Loading sample for ${presetType.toUpperCase()} test case...`);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 750;
-    canvas.height = 500;
-    const ctx = canvas.getContext("2d");
-
-    if (ctx) {
-      if (presetType === "invalid") {
-        // Non-food scene: Living room interior with furniture and shoes
-        ctx.fillStyle = "#FAF8F5";
-        ctx.fillRect(0, 0, 750, 500);
-
-        ctx.fillStyle = "#EAE6DF";
-        ctx.fillRect(60, 140, 260, 220); // Sofa outline
-        ctx.fillRect(360, 200, 320, 160); // Table outline
-
-        ctx.fillStyle = "#78716C";
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText("NON-FOOD SCENE: LIVING ROOM INTERIOR", 60, 80);
-        ctx.font = "16px sans-serif";
-        ctx.fillText("Modern Interior Furniture, Running Shoes & Houseplants", 60, 115);
-        ctx.fillText("No food packaging panel, nutrition facts, or E-codes present in this image.", 60, 440);
-      } else {
-        // High-contrast clean white food packaging card
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, 750, 500);
-
-        // Outer crisp packaging border
-        ctx.strokeStyle = "#EAE6DF";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(16, 16, 718, 468);
-
-        // Branded header banner
-        const bannerColor = presetType === "halal" ? "#1E3A2F" : presetType === "haram" ? "#881337" : "#292524";
-        ctx.fillStyle = bannerColor;
-        ctx.fillRect(20, 20, 710, 80);
-
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 26px serif";
-        const title = presetType === "halal"
-          ? "LOTUS HARVEST IMPORTED NOODLES"
-          : presetType === "haram"
-          ? "BERRYBITES CHEWY STRAWBERRY GUMMIES"
-          : "BRITISH SHORTBREAD BISCUITS";
-        ctx.fillText(title, 40, 68);
-
-        // Nutrition & Ingredients Panel
-        ctx.fillStyle = "#1C1917";
-        ctx.font = "bold 18px sans-serif";
-        ctx.fillText("INGREDIENTS / INGRÉDIENTS:", 40, 140);
-
-        ctx.fillStyle = "#44403C";
-        ctx.font = "17px sans-serif";
-
-        if (presetType === "mushbooh") {
-          ctx.fillText("Wheat Flour, Vegetable Fat (Palm Fruit), Cane Sugar, Cocoa Butter,", 40, 180);
-          ctx.fillText("Emulsifier: Mono- and Diglycerides of Fatty Acids (E471),", 40, 215);
-          ctx.fillText("Skimmed Milk Powder, Whey Permeate, Salt, Vanillin Flavoring.", 40, 250);
-          ctx.font = "italic 14px sans-serif";
-          ctx.fillStyle = "#78716C";
-          ctx.fillText("Allergen advice: Contains Wheat, Milk. Sourced in the United Kingdom.", 40, 310);
-        } else if (presetType === "haram") {
-          ctx.fillText("Glucose Syrup, Sugar, Porcine Gelatin, Water,", 40, 180);
-          ctx.fillText("Acidity Regulator (Citric Acid E330), Natural Strawberry Extract,", 40, 215);
-          ctx.fillText("Color: Carmine (E120), Glazing Agent (Carnauba Wax E903).", 40, 250);
-          ctx.font = "italic 14px sans-serif";
-          ctx.fillStyle = "#78716C";
-          ctx.fillText("Storage: Store in a cool, dry place away from direct sunlight.", 40, 310);
-        } else {
-          ctx.fillText("Wheat Flour, Filtered Water, Palm Oil, Tapioca Starch, Salt,", 40, 180);
-          ctx.fillText("Vegetable Broth Seasoning (Onion, Garlic), Sesame Oil,", 40, 215);
-          ctx.fillText("Raising Agent: Sodium Bicarbonate (E500), Guar Gum.", 40, 250);
-
-          // Halal Certification Stamp
-          ctx.fillStyle = "#1E3A2F";
-          ctx.fillRect(40, 290, 320, 36);
-          ctx.fillStyle = "#ECFDF5";
-          ctx.font = "bold 14px sans-serif";
-          ctx.fillText("JAKIM HALAL CERTIFIED • MS 1500:2019", 55, 314);
-        }
-
-        // Barcode simulation
-        ctx.fillStyle = "#1C1917";
-        for (let i = 0; i < 40; i++) {
-          const w = (i % 3 === 0) ? 4 : 2;
-          ctx.fillRect(520 + i * 4, 380, w, 50);
-        }
-        ctx.font = "12px monospace";
-        ctx.fillText("5 012345 678901", 525, 445);
-      }
-    }
-
-    canvas.toBlob(async (blob) => {
-      if (!blob) {
-        setIsLoading(false);
-        return;
-      }
-      try {
-        setScannerPreviewUrl(canvas.toDataURL("image/jpeg", 0.92));
-        setStatusText("Reading packaging label...");
-        const result = await auditProductImage(blob, `${presetType}_sample.jpg`, selectedMadhhab);
-        setAuditResult(result);
-        persistAuditToHistory(result, "preset");
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Failed to run audit preset.";
-        setErrorMessage(msg);
-      } finally {
-        setIsLoading(false);
-      }
-    }, "image/jpeg", 0.92);
-  };
-
-  // Render Award-Winning 3D Auth & Onboarding Gateway as First Page
-  if (ENABLE_AUTH_GATEWAY && isAuthGatewayOpen) {
-    return (
-      <AuthGateway
-        onAuthenticate={handleAuthenticate}
-        onContinueAsGuest={handleContinueAsGuest}
-      />
-    );
-  }
 
   return (
     <div className="min-h-screen bg-transparent text-[#1C1917] flex flex-col relative overflow-x-hidden">
@@ -575,8 +423,6 @@ export default function Home() {
         onOpenCompare={() => setIsCompareOpen(true)}
         selectedMadhhab={selectedMadhhab}
         onChangeMadhhab={(m) => setSelectedMadhhab(m)}
-        currentUser={currentUser}
-        onOpenAuthGateway={handleOpenAuthGateway}
         onResetToStart={handleResetToStart}
       />
 
@@ -609,7 +455,7 @@ export default function Home() {
             {/* Mindful Badge */}
             <div className="text-xs font-semibold tracking-wider uppercase text-emerald-800 bg-emerald-50/80 border border-emerald-200/60 px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Certified Islamic Dietary Standards</span>
+              <span>Multi-Madhhab E-Code &amp; Ingredient Auditor</span>
             </div>
 
             {/* Studio Header Typography */}
@@ -620,7 +466,7 @@ export default function Home() {
                 <span className="text-[#1E3A2F]">Eat with Certainty.</span>
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mt-4 mb-2">
-                Photograph any snack, beverage, or grocery label—or look up barcodes directly—to instantly detect hidden animal derivatives, E-codes, allergens, and verified Halal standards.
+                Photograph any snack, beverage, or grocery label (or look up barcodes directly) to instantly detect hidden animal derivatives, E-codes, allergens, and verified Halal standards.
               </p>
             </div>
 
@@ -646,16 +492,14 @@ export default function Home() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN (Desktop col-span-5 / col-span-6):
-              TOP: Fixed-height 3D Spline/Three.js Packaging Model (unchanged, not shrunk)
-              BOTTOM: Instant Test Lab Presets (1-Click Demo) in the empty space directly beneath 3D model */}
-          <div className="lg:col-span-5 flex flex-col space-y-6 w-full lg:sticky lg:top-20">
-            {/* TOP: Fixed-Height 3D Packaging Model */}
+          {/* RIGHT COLUMN (Desktop col-span-5):
+              TOP: Crisp Framer Motion Live Label Audit Preview (zero WebGL risk)
+              BOTTOM: Instant Test Lab Presets (1-Click Demo with Offline Cache) */}
+          <div className="lg:col-span-5 flex flex-col space-y-5 w-full lg:sticky lg:top-20">
             <div className="w-full">
-              <ProductLens3D />
+              <AuditPreviewCard indexedCount={indexedCount} />
             </div>
 
-            {/* BOTTOM: Instant Test Lab Presets (1-Click Demo) */}
             <div className="w-full">
               <DemoPresetsTray
                 onSelectPreset={handleSelectDemoPreset}
@@ -669,82 +513,89 @@ export default function Home() {
         {/* ------------------------------------------------------------- */}
         {/* COMPREHENSIVE WIDE AUDIT DOSSIER (Full Width Across Page)     */}
         {/* ------------------------------------------------------------- */}
-        {auditResult && (
-          <section
-            id="audit-findings"
-            className="w-full max-w-7xl mx-auto px-6 space-y-8 pt-8 pb-12 border-t border-[#EAE6DF] animate-in fade-in slide-in-from-bottom-6 duration-300"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/70 backdrop-blur-sm border border-[#EAE6DF] p-5 sm:p-6 rounded-2xl shadow-xs">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <h3 className="font-serif font-bold text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                    Compliance Audit Dossier
-                  </h3>
+        <AnimatePresence mode="wait">
+          {auditResult && (
+            <motion.section
+              key={`${auditResult.product_name}-${auditResult.madhhab_profile || selectedMadhhab}-${isOfflineDemo ? "offline" : "live"}`}
+              id="audit-findings"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="w-full max-w-7xl mx-auto px-6 space-y-8 pt-8 pb-12 border-t border-[#EAE6DF]"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/70 backdrop-blur-sm border border-[#EAE6DF] p-5 sm:p-6 rounded-2xl shadow-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-serif font-bold text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
+                      Compliance Audit Dossier
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#78716C] mt-1">
+                    Optical evaluation and juristic additive matching completed under{" "}
+                    <span className="font-semibold text-[#1C1917] uppercase tracking-wider">
+                      {auditResult.madhhab_profile || selectedMadhhab}
+                    </span>{" "}
+                    school.
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm text-[#78716C] mt-1">
-                  Optical evaluation and juristic additive matching completed under <span className="font-semibold text-[#1C1917] uppercase tracking-wider">{auditResult.madhhab_profile || selectedMadhhab}</span> school.
-                </p>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    onClick={() => handleOpenCertificateInNewTab(auditResult)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1E3A2F] text-white text-xs font-bold hover:bg-[#2D5A46] transition-all shadow-sm active:scale-95 min-h-[40px]"
+                    title="Open official compliance certificate in a separate browser tab"
+                  >
+                    <Award className="w-4 h-4 text-[#D4AF37]" />
+                    <span>View Certificate Dossier ↗</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setAuditResult(null);
+                      setScannerPreviewUrl(null);
+                      setSelectedPresetId(null);
+                      setIsOfflineDemo(false);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="text-xs font-medium text-[#78716C] hover:text-[#1C1917] px-4 py-2 rounded-full bg-white border border-[#EAE6DF] shadow-2xs hover:bg-[#FAF8F5] transition-colors min-h-[40px]"
+                  >
+                    Scan Another Item
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  onClick={() => handleOpenCertificateInNewTab(auditResult)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1E3A2F] text-white text-xs font-bold hover:bg-[#2D5A46] transition-all shadow-sm active:scale-95 min-h-[40px]"
-                  title="Open official compliance certificate in a separate browser tab"
-                >
-                  <Award className="w-4 h-4 text-[#D4AF37]" />
-                  <span>View Certificate Dossier ↗</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setAuditResult(null);
-                    setScannerPreviewUrl(null);
-                    setSelectedPresetId(null);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="text-xs font-medium text-[#78716C] hover:text-[#1C1917] px-4 py-2 rounded-full bg-white border border-[#EAE6DF] shadow-2xs hover:bg-[#FAF8F5] transition-colors min-h-[40px]"
-                >
-                  Scan Another Item
-                </button>
+              {/* Audit Verdict Card (Wide across page) */}
+              <div className="w-full">
+                <VerdictCard
+                  audit={auditResult}
+                  isOfflineCache={isOfflineDemo}
+                  onOpenCertificate={() => handleOpenCertificateInNewTab(auditResult)}
+                />
               </div>
-            </div>
 
-            {/* High-Impact 3D Tilt Verdict Card (Wide across page) */}
-            <div className="w-full">
-              <VerdictCard
-                audit={auditResult}
-                onOpenCertificate={() => handleOpenCertificateInNewTab(auditResult)}
+              {/* 1-Click Brand Inquiry Drawer (Mushbooh items) */}
+              {(auditResult.overall_verdict === "MUSHBOOH" || auditResult.flagged_items.length > 0) && (
+                <InquiryDrawer audit={auditResult} />
+              )}
+
+              {/* Ask Sheikh AI Interactive Juristic Assistant */}
+              <AskSheikhAI
+                productName={auditResult.product_name || "Food Item"}
+                verdict={auditResult.overall_verdict}
+                additives={auditResult.flagged_items.map((item) => ({
+                  code: item.additive_detail?.code || item.name,
+                  name: item.name,
+                  halal_status: item.status,
+                }))}
+                madhhab={selectedMadhhab}
               />
-            </div>
 
-            {/* 1-Click Brand Inquiry Drawer (Mushbooh items) */}
-            {(auditResult.overall_verdict === "MUSHBOOH" || auditResult.flagged_items.length > 0) && (
-              <InquiryDrawer audit={auditResult} />
-            )}
-
-            {/* Ask Sheikh AI Interactive Juristic Assistant */}
-            <AskSheikhAI
-              productName={auditResult.product_name || "Food Item"}
-              verdict={auditResult.overall_verdict}
-              additives={auditResult.flagged_items.map((item) => ({
-                code: item.additive_detail?.code || item.name,
-                name: item.name,
-                halal_status: item.status,
-              }))}
-              madhhab={selectedMadhhab}
-            />
-
-            {/* Detailed Ingredient Breakdown Grid across full width */}
-            <IngredientGrid ingredients={auditResult.ingredients} />
-          </section>
-        )}
-
-        {/* Interactive 3D Compliance Showcase (Above Dietary Notice) */}
-        <div className="max-w-7xl mx-auto px-6 pt-4 pb-6 w-full">
-          <Compliance3DShowcase />
-        </div>
+              {/* Detailed Ingredient Breakdown Grid across full width */}
+              <IngredientGrid ingredients={auditResult.ingredients} />
+            </motion.section>
+          )}
+        </AnimatePresence>
 
         {/* Authoritative Educational Notice */}
         <div className="max-w-7xl mx-auto px-6 pb-12">
@@ -758,13 +609,9 @@ export default function Home() {
         onClose={() => setIsHistoryOpen(false)}
         history={recentScans}
         onSelectAudit={(audit) => {
+          setIsOfflineDemo(audit.metadata?.model_used === "Offline Demo Cache");
           setAuditResult(audit);
-          setTimeout(() => {
-            const findingsEl = document.getElementById("audit-findings");
-            if (findingsEl) {
-              findingsEl.scrollIntoView({ behavior: "smooth" });
-            }
-          }, 200);
+          scrollToFindings();
         }}
         onClearHistory={handleClearHistory}
         onDeleteItem={handleDeleteHistoryItem}
